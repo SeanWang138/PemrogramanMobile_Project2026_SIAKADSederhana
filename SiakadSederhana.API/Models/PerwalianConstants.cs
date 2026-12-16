@@ -20,5 +20,8 @@ namespace SiakadSederhana.API.Models
         public const string Ditolak = "Ditolak";
         public const string Selesai = "Selesai";
         public const string Dibatalkan = "Dibatalkan";
+
+        public static readonly string[] Aktif = [Diajukan, Disetujui, Selesai];
+        public static readonly string[] Berjalan = [Diajukan, Disetujui];
     }
 }
