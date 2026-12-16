@@ -19,5 +19,7 @@ namespace SiakadSederhana.API.Models
         public string Prodi { get; set; } = string.Empty;
 
         public ICollection<Mahasiswa> DaftarMahasiswa { get; set; } = new List<Mahasiswa>();
+
+        public ICollection<JadwalKonsultasi> DaftarJadwal { get; set; } = new List<JadwalKonsultasi>();
     }
 }

@@ -7,6 +7,8 @@ namespace SiakadSederhana.API.Data
     {
         public DbSet<Dosen> Dosen => Set<Dosen>();
         public DbSet<Mahasiswa> Mahasiswa => Set<Mahasiswa>();
+        public DbSet<JadwalKonsultasi> JadwalKonsultasi => Set<JadwalKonsultasi>();
+        public DbSet<Konsultasi> Konsultasi => Set<Konsultasi>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -20,6 +22,49 @@ namespace SiakadSederhana.API.Data
                 .WithMany(d => d.DaftarMahasiswa)
                 .HasForeignKey(m => m.DosenId)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<JadwalKonsultasi>(entity =>
+            {
+                entity.Property(j => j.StatusJadwal).HasDefaultValue(JadwalStatus.Tersedia);
+
+                entity.HasOne(j => j.Dosen)
+                    .WithMany(d => d.DaftarJadwal)
+                    .HasForeignKey(j => j.DosenId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(j => new { j.DosenId, j.Tanggal, j.JamMulai });
+            });
+
+            modelBuilder.Entity<Konsultasi>(entity =>
+            {
+                // Filtered index menjaga aturan maks 1 konsultasi aktif per slot sekaligus
+                // memungkinkan slot dibuka kembali saat Ditolak/Dibatalkan tanpa hapus riwayat.
+                const string filterAktif = "\"StatusKonsultasi\" IN ('Diajukan', 'Disetujui', 'Selesai')";
+
+                entity.Property(k => k.StatusKonsultasi).HasDefaultValue(KonsultasiStatus.Diajukan);
+
+                entity.HasOne(k => k.JadwalKonsultasi)
+                    .WithMany(j => j.DaftarKonsultasi)
+                    .HasForeignKey(k => k.JadwalKonsultasiId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(k => k.Mahasiswa)
+                    .WithMany(m => m.DaftarKonsultasi)
+                    .HasForeignKey(k => k.MahasiswaId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(k => k.JadwalKonsultasiId)
+                    .HasDatabaseName("IX_Konsultasi_JadwalKonsultasiId_Aktif")
+                    .IsUnique()
+                    .HasFilter(filterAktif);
+
+                entity.HasIndex(k => new { k.MahasiswaId, k.JadwalKonsultasiId })
+                    .HasDatabaseName("IX_Konsultasi_MahasiswaId_JadwalKonsultasiId_Aktif")
+                    .IsUnique()
+                    .HasFilter(filterAktif);
+
+                entity.HasIndex(k => k.MahasiswaId);
+            });
 
             // Data Seeding
             modelBuilder.Entity<Dosen>().HasData(

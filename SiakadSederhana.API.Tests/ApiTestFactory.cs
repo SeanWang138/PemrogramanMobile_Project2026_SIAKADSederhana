@@ -23,6 +23,7 @@ namespace SiakadSederhana.API.Tests
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
+            builder.UseEnvironment("Testing");
             _koneksi.Open();
 
             builder.ConfigureServices(services =>
