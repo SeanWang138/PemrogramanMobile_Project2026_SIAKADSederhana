@@ -1,0 +1,148 @@
+@page "/dosen/permohonan"
+@inject UserSessionService Session
+@inject KonsultasiService KonsultasiService
+
+<PageTitle>Permohonan Konsultasi | SiAkademik</PageTitle>
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Permohonan Konsultasi</h1>
+        <p class="page-subtitle">Daftar permohonan dan riwayat konsultasi mahasiswa bimbingan</p>
+    </div>
+    <button type="button" class="btn btn-outline-primary btn-sm" @onclick="MuatDataAsync" disabled="@memuat">
+        Segarkan
+    </button>
+</div>
+
+@if (dariCache && !memuat)
+{
+    <CacheNoticeBanner OnSegarkan="MuatDataAsync" Sibuk="@memuat" />
+}
+
+@if (memuat)
+{
+    <div class="siakad-card">
+        <LoadingSpinner Pesan="Memuat daftar permohonan..." />
+    </div>
+}
+else if (!string.IsNullOrWhiteSpace(pesanGagal))
+{
+    <div class="siakad-card">
+        <ErrorAlert Pesan="@pesanGagal" CobaLagi="MuatDataAsync" />
+    </div>
+}
+else if (daftar.Count == 0)
+{
+    <div class="siakad-card">
+        <EmptyState Pesan="Belum ada permohonan konsultasi."
+                    SubPesan="Permohonan dari mahasiswa bimbingan akan muncul di sini." />
+    </div>
+}
+else
+{
+    <div class="filter-chips" role="group" aria-label="Filter status permohonan">
+        @foreach (var s in new[] { "Semua", "Diajukan", "Disetujui", "Selesai", "Ditolak", "Dibatalkan" })
+        {
+            var jumlah = s == "Semua" ? daftar.Count : daftar.Count(k => k.StatusKonsultasi == s);
+            <button type="button"
+                    class="filter-chip @(filterStatus == s ? "aktif" : "")"
+                    aria-pressed="@(filterStatus == s)"
+                    @onclick="() => filterStatus = s">
+                @s <span class="chip-count">@jumlah</span>
+            </button>
+        }
+    </div>
+
+    @if (DaftarTampil.Count == 0)
+    {
+        <div class="siakad-card">
+            <EmptyState Pesan="Tidak ada permohonan pada filter ini." SubPesan="Coba pilih status lainnya." />
+        </div>
+    }
+    else
+    {
+        <div class="item-grid">
+            @foreach (var k in DaftarTampil)
+            {
+                <article class="item-card" @key="k.KonsultasiId">
+                    <div class="item-card-header">
+                        <div>
+                            <h2 class="item-card-title">@k.NamaMahasiswa</h2>
+                            <span class="small text-muted">NIM @k.Nim</span>
+                        </div>
+                        <StatusBadge Status="@k.StatusKonsultasi" />
+                    </div>
+
+                    <p class="mb-0 fw-semibold">@k.Topik</p>
+
+                    <div class="item-card-meta">
+                        <div class="meta-row">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <rect x="3" y="5" width="18" height="16" rx="2"></rect>
+                                <path d="M16 3v4M8 3v4M3 10h18"></path>
+                            </svg>
+                            <span>@FormatWaktu.TanggalPendek(k.Tanggal) &middot; @FormatWaktu.RentangJam(k.JamMulai, k.JamSelesai)</span>
+                        </div>
+                        <div class="d-flex flex-wrap gap-1 mt-1">
+                            <StatusBadge Status="@k.Metode" Kategori="metode" />
+                            @if (k.WaktuCheckIn.HasValue)
+                            {
+                                <StatusBadge Status="Sudah Check-in" Kategori="metode" />
+                            }
+                        </div>
+                    </div>
+
+                    <div class="item-card-actions">
+                        <a href="dosen/permohonan/@k.KonsultasiId" class="btn btn-sm btn-primary">
+                            Lihat Detail
+                        </a>
+                        @if (k.StatusKonsultasi == "Disetujui")
+                        {
+                            <a href="dosen/permohonan/@k.KonsultasiId/hasil" class="btn btn-sm btn-outline-primary">
+                                Isi Hasil
+                            </a>
+                        }
+                    </div>
+                </article>
+            }
+        </div>
+    }
+}
+
+@code {
+    private List<Konsultasi> daftar = new();
+    private string filterStatus = "Semua";
+    private bool memuat = true;
+    private bool dariCache;
+    private string? pesanGagal;
+
+    private List<Konsultasi> DaftarTampil =>
+        (filterStatus == "Semua" ? daftar : daftar.Where(k => k.StatusKonsultasi == filterStatus))
+        .ToList();
+
+    protected override Task OnInitializedAsync() => MuatDataAsync();
+
+    private async Task MuatDataAsync()
+    {
+        if (Session.ActiveDosenId <= 0) return;
+
+        memuat = true;
+        pesanGagal = null;
+        StateHasChanged();
+
+        var hasil = await KonsultasiService.GetByDosenAsync(Session.ActiveDosenId, gunakanCache: true);
+        memuat = false;
+
+        if (hasil.Berhasil && hasil.Data is not null)
+        {
+            daftar = hasil.Data;
+            dariCache = hasil.DariCache;
+            Session.SetJumlahPermohonanMenunggu(daftar.Count(k => k.StatusKonsultasi == "Diajukan"));
+        }
+        else
+        {
+            dariCache = false;
+            pesanGagal = hasil.Pesan ?? "Gagal memuat daftar permohonan.";
+        }
+    }
+}

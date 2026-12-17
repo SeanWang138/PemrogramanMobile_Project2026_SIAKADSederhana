@@ -5,7 +5,7 @@
 @inject ToastService Toast
 @inject NavigationManager Navigasi
 
-<PageTitle>@(ModeEdit ? "Edit Mahasiswa" : "Tambah Mahasiswa")</PageTitle>
+<PageTitle>@(ModeEdit ? "Edit Mahasiswa" : "Tambah Mahasiswa") | SiAkademik</PageTitle>
 
 <div class="page-header">
     <div>
@@ -24,6 +24,13 @@
     else if (gagalMemuat)
     {
         <ErrorAlert Pesan="@pesanGagal" CobaLagi="MuatUlang" />
+    }
+    else if (daftarDosen.Count == 0)
+    {
+        <EmptyState Pesan="Belum ada data dosen wali."
+                    SubPesan="Tambahkan minimal satu dosen terlebih dahulu sebelum mendaftarkan mahasiswa."
+                    TeksAksi="Tambah Dosen"
+                    Aksi='() => Navigasi.NavigateTo("dosen/tambah")' />
     }
     else
     {
@@ -109,7 +116,7 @@
 
         // Opsi dropdown dosen wali diambil dari API dosen.
         var hasilDosen = await DosenService.GetSemuaAsync();
-        if (!hasilDosen.Berhasil || hasilDosen.Data is null || hasilDosen.Data.Count == 0)
+        if (!hasilDosen.Berhasil || hasilDosen.Data is null)
         {
             memuatData = false;
             gagalMemuat = true;
@@ -117,6 +124,11 @@
             return;
         }
         daftarDosen = hasilDosen.Data;
+        if (daftarDosen.Count == 0)
+        {
+            memuatData = false;
+            return;
+        }
 
         if (ModeEdit)
         {

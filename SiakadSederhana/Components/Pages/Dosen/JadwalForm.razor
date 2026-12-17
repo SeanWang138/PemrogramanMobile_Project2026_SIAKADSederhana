@@ -1,0 +1,240 @@
+@page "/dosen/jadwal/tambah"
+@page "/dosen/jadwal/edit/{Id:int}"
+@inject UserSessionService Session
+@inject JadwalService JadwalService
+@inject ToastService Toast
+@inject NavigationManager Navigasi
+
+<PageTitle>@(ModeEdit ? "Ubah Jadwal" : "Tambah Jadwal") | SiAkademik</PageTitle>
+
+<a href="dosen/jadwal" class="back-link">&larr; Kembali ke Jadwal Saya</a>
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">@(ModeEdit ? "Ubah Jadwal Konsultasi" : "Tambah Jadwal Konsultasi")</h1>
+        <p class="page-subtitle">
+            @(ModeEdit ? "Perbarui detail slot jadwal yang belum dipesan" : "Buka slot jadwal baru untuk mahasiswa bimbingan Anda")
+        </p>
+    </div>
+</div>
+
+<div class="siakad-card form-isi">
+    @if (memuat)
+    {
+        <LoadingSpinner Pesan="Memuat detail jadwal..." />
+    }
+    else if (!string.IsNullOrWhiteSpace(pesanMuatGagal))
+    {
+        <ErrorAlert Pesan="@pesanMuatGagal" CobaLagi="MuatDetailAsync" />
+    }
+    else
+    {
+        @if (!string.IsNullOrWhiteSpace(pesanErrorSimpan))
+        {
+            <div class="mb-3">
+                <ErrorAlert Judul="Gagal menyimpan jadwal" Pesan="@pesanErrorSimpan" />
+            </div>
+        }
+
+        <EditForm Model="@form" OnValidSubmit="SimpanAsync">
+            <DataAnnotationsValidator />
+
+            <div class="mb-3">
+                <label for="tanggal" class="form-label fw-semibold">Tanggal <span class="wajib">*</span></label>
+                <span id="hintTanggal" class="form-hint">Pilih tanggal hari ini atau mendatang (tidak boleh tanggal lampau).</span>
+                <InputDate id="tanggal" class="form-control" aria-describedby="hintTanggal" @bind-Value="form.Tanggal" disabled="@sedangSimpan" />
+                <ValidationMessage For="@(() => form.Tanggal)" />
+            </div>
+
+            <div class="form-row-2 mb-3">
+                <div>
+                    <label for="jamMulai" class="form-label fw-semibold">Jam Mulai <span class="wajib">*</span></label>
+                    <InputDate id="jamMulai" Type="InputDateType.Time" class="form-control" @bind-Value="form.JamMulai" disabled="@sedangSimpan" />
+                    <ValidationMessage For="@(() => form.JamMulai)" />
+                </div>
+                <div>
+                    <label for="jamSelesai" class="form-label fw-semibold">Jam Selesai <span class="wajib">*</span></label>
+                    <InputDate id="jamSelesai" Type="InputDateType.Time" class="form-control" @bind-Value="form.JamSelesai" disabled="@sedangSimpan" />
+                    <ValidationMessage For="@(() => form.JamSelesai)" />
+                </div>
+            </div>
+
+            @if (form.JamSelesai <= form.JamMulai)
+            {
+                <div class="validation-message mb-3">Jam selesai harus lebih akhir dari jam mulai.</div>
+            }
+
+            <div class="mb-3">
+                <label for="metode" class="form-label fw-semibold">Metode Konsultasi <span class="wajib">*</span></label>
+                <InputSelect id="metode" class="form-select" @bind-Value="form.Metode" disabled="@sedangSimpan">
+                    <option value="TatapMuka">Tatap Muka (memerlukan check-in lokasi)</option>
+                    <option value="Online">Online (daring)</option>
+                </InputSelect>
+                <ValidationMessage For="@(() => form.Metode)" />
+            </div>
+
+            <div class="mb-3">
+                <label for="lokasi" class="form-label fw-semibold">
+                    @(form.Metode == "Online" ? "Tautan Meeting" : "Ruangan / Lokasi") <span class="wajib">*</span>
+                </label>
+                <span id="hintLokasi" class="form-hint">
+                    @(form.Metode == "Online" ? "Contoh: https://meet.google.com/abc-defg-hij" : "Contoh: Ruang Dosen TI-201")
+                </span>
+                <InputText id="lokasi" class="form-control" aria-describedby="hintLokasi" maxlength="200" @bind-Value="form.Lokasi" disabled="@sedangSimpan" />
+                <ValidationMessage For="@(() => form.Lokasi)" />
+            </div>
+
+            <div class="mb-3">
+                <label for="keterangan" class="form-label fw-semibold">Keterangan (opsional)</label>
+                <InputTextArea id="keterangan" class="form-control" rows="3" maxlength="300" @bind-Value="form.Keterangan" disabled="@sedangSimpan" />
+                <div class="char-counter">@((form.Keterangan?.Length ?? 0))/300</div>
+                <ValidationMessage For="@(() => form.Keterangan)" />
+            </div>
+
+            @if (ModeEdit)
+            {
+                <div class="mb-3">
+                    <label for="statusJadwal" class="form-label fw-semibold">Status Slot</label>
+                    <InputSelect id="statusJadwal" class="form-select" @bind-Value="form.StatusJadwal" disabled="@sedangSimpan">
+                        <option value="Tersedia">Tersedia</option>
+                        <option value="Dibatalkan">Dibatalkan</option>
+                    </InputSelect>
+                </div>
+            }
+
+            <div class="d-flex flex-wrap gap-2 mt-4">
+                <button type="submit" class="btn btn-primary" disabled="@sedangSimpan">
+                    @if (sedangSimpan)
+                    {
+                        <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                    }
+                    @(ModeEdit ? "Simpan Perubahan" : "Buat Jadwal")
+                </button>
+                <a href="dosen/jadwal" class="btn btn-outline-secondary">Batal</a>
+            </div>
+        </EditForm>
+    }
+</div>
+
+@code {
+    [Parameter] public int? Id { get; set; }
+
+    private JadwalFormModel form = new();
+    private bool memuat;
+    private bool sedangSimpan;
+    private string? pesanMuatGagal;
+    private string? pesanErrorSimpan;
+
+    private bool ModeEdit => Id.HasValue && Id.Value > 0;
+    private int? _idTerakhir;
+    private bool _sudahInit;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_sudahInit && _idTerakhir == Id) return;
+        _sudahInit = true;
+        _idTerakhir = Id;
+        form = new JadwalFormModel();
+        pesanMuatGagal = null;
+        pesanErrorSimpan = null;
+
+        if (ModeEdit)
+            await MuatDetailAsync();
+    }
+
+    private async Task MuatDetailAsync()
+    {
+        if (!ModeEdit) return;
+
+        memuat = true;
+        pesanMuatGagal = null;
+        StateHasChanged();
+
+        var hasil = await JadwalService.GetByIdAsync(Id!.Value);
+        memuat = false;
+
+        if (!hasil.Berhasil || hasil.Data is null)
+        {
+            pesanMuatGagal = hasil.Pesan ?? "Gagal memuat detail jadwal.";
+            return;
+        }
+
+        var j = hasil.Data;
+        if (j.DosenId != Session.ActiveDosenId)
+        {
+            pesanMuatGagal = "Anda tidak memiliki izin mengubah jadwal milik dosen lain.";
+            return;
+        }
+
+        if (j.StatusJadwal == "Dipesan")
+        {
+            pesanMuatGagal = "Jadwal yang sudah dipesan mahasiswa tidak dapat diubah.";
+            return;
+        }
+
+        form = new JadwalFormModel
+        {
+            Tanggal = j.Tanggal,
+            JamMulai = j.JamMulai,
+            JamSelesai = j.JamSelesai,
+            Metode = j.Metode,
+            Lokasi = j.Lokasi,
+            Keterangan = j.Keterangan,
+            StatusJadwal = j.StatusJadwal
+        };
+    }
+
+    private async Task SimpanAsync()
+    {
+        if (sedangSimpan) return;
+        pesanErrorSimpan = null;
+
+        if (form.JamSelesai <= form.JamMulai)
+        {
+            pesanErrorSimpan = "Jam selesai harus lebih akhir dari jam mulai.";
+            return;
+        }
+
+        sedangSimpan = true;
+
+        ApiResult<JadwalKonsultasi> hasil;
+        if (ModeEdit)
+        {
+            hasil = await JadwalService.UbahAsync(Id!.Value, new UpdateJadwalRequest
+            {
+                Tanggal = form.Tanggal,
+                JamMulai = form.JamMulai,
+                JamSelesai = form.JamSelesai,
+                Metode = form.Metode,
+                Lokasi = form.Lokasi.Trim(),
+                Keterangan = string.IsNullOrWhiteSpace(form.Keterangan) ? null : form.Keterangan.Trim(),
+                StatusJadwal = form.StatusJadwal
+            });
+        }
+        else
+        {
+            hasil = await JadwalService.TambahAsync(new CreateJadwalRequest
+            {
+                DosenId = Session.ActiveDosenId,
+                Tanggal = form.Tanggal,
+                JamMulai = form.JamMulai,
+                JamSelesai = form.JamSelesai,
+                Metode = form.Metode,
+                Lokasi = form.Lokasi.Trim(),
+                Keterangan = string.IsNullOrWhiteSpace(form.Keterangan) ? null : form.Keterangan.Trim()
+            });
+        }
+
+        sedangSimpan = false;
+
+        if (hasil.Berhasil)
+        {
+            Toast.Sukses(ModeEdit ? "Jadwal konsultasi berhasil diperbarui." : "Jadwal konsultasi berhasil ditambahkan.");
+            Navigasi.NavigateTo("dosen/jadwal", replace: true);
+        }
+        else
+        {
+            pesanErrorSimpan = hasil.Pesan ?? "Terjadi kesalahan saat menyimpan jadwal.";
+        }
+    }
+}

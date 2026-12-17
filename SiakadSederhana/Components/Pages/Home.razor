@@ -1,176 +1,201 @@
 ﻿@page "/"
+@using System.Globalization
 @inject DosenService DosenService
 @inject MahasiswaService MahasiswaService
+@inject UserSessionService Session
+@inject NavigationManager Navigasi
 
-<PageTitle>Beranda</PageTitle>
-
-<div class="page-header">
-    <div>
-        <h1 class="page-title">Selamat Datang</h1>
-        <p class="page-subtitle">Sistem Informasi Akademik Sederhana &mdash; kelola data dosen dan mahasiswa</p>
-    </div>
-</div>
+<PageTitle>Beranda | SiAkademik</PageTitle>
 
 @if (memuat)
 {
+    <h1 class="visually-hidden">Beranda Petugas Akademik</h1>
     <div class="siakad-card">
         <LoadingSpinner Pesan="Memuat ringkasan data..." />
     </div>
 }
 else if (gagal)
 {
+    <h1 class="visually-hidden">Beranda Petugas Akademik</h1>
     <div class="siakad-card">
         <ErrorAlert Pesan="@pesanGagal" CobaLagi="MuatData" />
     </div>
 }
 else
 {
-    <div class="stat-grid">
-        <div class="stat-card">
-            <span class="stat-ikon stat-ikon-biru">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
-                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M3 9.5 12 5l9 4.5-9 4.5-9-4.5Z"></path>
-                    <path d="M6.5 11.8V16c0 1.5 2.5 2.7 5.5 2.7s5.5-1.2 5.5-2.7v-4.2"></path>
-                </svg>
-            </span>
-            <div>
-                <div class="stat-angka">@jumlahDosen</div>
-                <div class="stat-label">Dosen Terdaftar</div>
-            </div>
-        </div>
+    <div class="dash-shell">
+        <div class="dash-col">
+            <section class="dash-hero" aria-label="Sambutan petugas akademik">
+                <div class="dash-hero-text">
+                    <span class="dash-hero-kicker">Petugas Akademik</span>
+                    <h1 class="dash-hero-title">Halo, Petugas!</h1>
+                    <p class="dash-hero-desc">
+                        Saat ini terdaftar <strong>@jumlahDosen dosen</strong> (@jumlahWaliAktif wali aktif) dan
+                        <strong>@jumlahMahasiswa mahasiswa</strong> di SiAkademik.
+                    </p>
+                    <div class="dash-hero-actions">
+                        <a href="mahasiswa/tambah" class="btn btn-primary btn-sm btn-pill px-3">+ Tambah Mahasiswa</a>
+                        <a href="dosen/tambah" class="dash-section-link">Tambah dosen</a>
+                    </div>
+                </div>
+                <HeroIllustration Peran="petugas" />
+            </section>
 
-        <div class="stat-card">
-            <span class="stat-ikon stat-ikon-amber">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
-                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <circle cx="9" cy="8" r="3"></circle>
-                    <path d="M3.5 19c0-2.8 2.5-4.5 5.5-4.5s5.5 1.7 5.5 4.5"></path>
-                    <circle cx="17" cy="9" r="2.2"></circle>
-                    <path d="M16.2 14.6c2.3.2 4.3 1.7 4.3 4.4"></path>
-                </svg>
-            </span>
-            <div>
-                <div class="stat-angka">@jumlahMahasiswa</div>
-                <div class="stat-label">Mahasiswa Terdaftar</div>
-            </div>
-        </div>
+            <section aria-labelledby="judulAngkatan">
+                <div class="dash-section-head">
+                    <div>
+                        <h2 id="judulAngkatan" class="dash-section-title">Distribusi Angkatan &amp; Masa Studi</h2>
+                    </div>
+                    <span class="dash-pill-tag">2020&ndash;2026</span>
+                </div>
+                <div class="dash-card">
+                    <div class="vchart-top">
+                        <div class="vchart-headline">
+                            <span class="vchart-angka">@jumlahMahasiswa</span>
+                            <span class="vchart-caption">mahasiswa terdaftar<br />(kuning = perhatian khusus &le;2020)</span>
+                        </div>
+                        <a href="mahasiswa" class="btn btn-outline-primary btn-sm btn-pill">Semua data</a>
+                    </div>
 
-        <div class="stat-card">
-            <span class="stat-ikon stat-ikon-hijau">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
-                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <circle cx="10" cy="8" r="3.2"></circle>
-                    <path d="M4 19c0-2.9 2.7-4.6 6-4.6 1.3 0 2.5.3 3.5.8"></path>
-                    <path d="m15.5 17.5 1.8 1.8 3.2-3.6"></path>
-                </svg>
-            </span>
-            <div>
-                <div class="stat-angka">@jumlahWaliAktif</div>
-                <div class="stat-label">Dosen Wali Aktif</div>
-            </div>
-        </div>
-    </div>
-
-    <div class="widget-grid mt-3">
-        @* ---------- Widget 1: Analisis Beban Dosen Wali ---------- *@
-        <section class="widget" aria-labelledby="judulBeban">
-            <h2 id="judulBeban" class="widget-judul">Analisis Beban Dosen Wali</h2>
-            <p class="widget-sub">Dosen tanpa bimbingan ditandai merah di urutan teratas, disusul beban terbanyak</p>
-
-            <div class="daftar-beban" tabindex="0" aria-label="Daftar beban dosen wali, dapat digulir">
-                @if (BebanDosen.Count == 0)
-                {
-                    <p class="text-muted small mb-0 px-1">Belum ada data dosen.</p>
-                }
-                else
-                {
-                    @foreach (var b in BebanDosen)
+                    @if (jumlahMahasiswa == 0)
                     {
-                        <div class="beban-baris">
-                            <div class="beban-nama">
-                                <strong>@b.NamaDosen</strong>
-                                <span class="beban-prodi">@b.Prodi</span>
-                            </div>
-                            <div class="beban-kanan">
-                                @if (b.JumlahBimbingan == 0)
-                                {
-                                    <span class="badge-kosong">Belum Ada Bimbingan</span>
-                                }
-                                else
-                                {
-                                    <span class="beban-jumlah">@b.JumlahBimbingan mahasiswa</span>
-                                }
-                            </div>
+                        <p class="text-muted small mb-0">Belum ada data mahasiswa.</p>
+                    }
+                    else
+                    {
+                        var maks = DistribusiAngkatan.Max(a => a.Jumlah);
+                        <div class="vchart-bars" role="img" aria-label="Grafik jumlah mahasiswa per angkatan tahun 2020 hingga 2026">
+                            @foreach (var a in DistribusiAngkatan)
+                            {
+                                var tinggi = maks == 0 ? 0 : Math.Round(a.Jumlah * 100.0 / maks, 1);
+                                <div class="vchart-col" @key="a.Angkatan" title="@($"Angkatan {a.Angkatan}: {a.Jumlah} mahasiswa ({a.PersenText})")">
+                                    <span class="vchart-val">@a.Jumlah</span>
+                                    <div class="vchart-track">
+                                        <div class="vchart-fill @(a.Angkatan <= 2020 ? "fill-amber" : "fill-primary") @(a.Jumlah > 0 ? "vchart-fill-aktif" : "")"
+                                             style="height:@(tinggi.ToString("0.#", CultureInfo.InvariantCulture))%"></div>
+                                    </div>
+                                    <span class="vchart-label">@a.Angkatan</span>
+                                </div>
+                            }
                         </div>
                     }
-                }
-            </div>
-        </section>
+                </div>
+            </section>
 
-        @* ---------- Widget 2: Distribusi Angkatan & Masa Studi ---------- *@
-        <section class="widget" aria-labelledby="judulAngkatan">
-            <h2 id="judulAngkatan" class="widget-judul">Distribusi Angkatan &amp; Masa Studi</h2>
-            <p class="widget-sub">Jumlah dan persentase mahasiswa per angkatan (2020&ndash;2026)</p>
-
-            @if (jumlahMahasiswa == 0)
-            {
-                <p class="text-muted small mb-0">Belum ada data mahasiswa.</p>
-            }
-            else
-            {
-                @foreach (var a in DistribusiAngkatan)
-                {
-                    <div class="angkatan-baris">
-                        <span class="angkatan-label">
-                            @a.Angkatan
-                            @if (a.Angkatan <= 2020)
-                            {
-                                <span class="badge-perhatian">Perhatian Khusus</span>
-                            }
+            <section aria-labelledby="judulModulMaster">
+                <div class="dash-section-head">
+                    <h2 id="judulModulMaster" class="dash-section-title">Modul Data Master</h2>
+                </div>
+                <div class="pill-stack">
+                    <a href="dosen" class="pill-row">
+                        <span class="avatar-lingkar avatar-md avatar-tint" aria-hidden="true">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M3 9.5 12 5l9 4.5-9 4.5-9-4.5Z"></path>
+                                <path d="M6.5 11.8V16c0 1.5 2.5 2.7 5.5 2.7s5.5-1.2 5.5-2.7v-4.2"></path>
+                            </svg>
                         </span>
-                        <div class="batang-track" role="img"
-                             aria-label="Angkatan @a.Angkatan: @a.Jumlah mahasiswa, @a.PersenText">
-                            <div class="batang-isi @(a.Angkatan <= 2020 ? "batang-perhatian" : "")"
-                                 style="width:@($"{a.Persen}%")"></div>
+                        <div class="pill-row-body">
+                            <p class="pill-row-title">Modul Dosen</p>
+                            <p class="pill-row-sub">Tambah, ubah, hapus, dan telusuri data dosen beserta prodi dan NIDN.</p>
                         </div>
-                        <span class="angkatan-teks">@($"{a.Jumlah} mahasiswa · {a.PersenText}")</span>
+                        <span class="dash-pill-tag">@jumlahDosen</span>
+                    </a>
+
+                    <a href="mahasiswa" class="pill-row">
+                        <span class="avatar-lingkar avatar-md avatar-amber" aria-hidden="true">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="9" cy="8" r="3"></circle>
+                                <path d="M3.5 19c0-2.8 2.5-4.5 5.5-4.5s5.5 1.7 5.5 4.5"></path>
+                                <circle cx="17" cy="9" r="2.2"></circle>
+                                <path d="M16.2 14.6c2.3.2 4.3 1.7 4.3 4.4"></path>
+                            </svg>
+                        </span>
+                        <div class="pill-row-body">
+                            <p class="pill-row-title">Modul Mahasiswa</p>
+                            <p class="pill-row-sub">Kelola data mahasiswa, pencarian, dan penugasan dosen wali.</p>
+                        </div>
+                        <span class="dash-pill-tag">@jumlahMahasiswa</span>
+                    </a>
+                </div>
+            </section>
+        </div>
+
+        <div class="dash-col">
+            <section class="dash-card" aria-labelledby="judulRingkasanMaster">
+                <div class="dash-section-head mb-3">
+                    <div>
+                        <h2 id="judulRingkasanMaster" class="dash-section-title">Ringkasan Akademik</h2>
+                        <p class="dash-section-sub">Data aktual dari server API</p>
                     </div>
-                }
-            }
-        </section>
-    </div>
+                </div>
+                <div class="ring-grid ring-grid-3">
+                    <ProgressRing Persen="@(jumlahDosen > 0 ? 100 : 0)"
+                                  TeksTengah="@jumlahDosen.ToString()"
+                                  Label="Dosen"
+                                  SubLabel="terdaftar"
+                                  ValueText="@($"{jumlahDosen} dosen terdaftar")"
+                                  Warna="primary" />
+                    <ProgressRing Persen="@(jumlahMahasiswa > 0 ? 100 : 0)"
+                                  TeksTengah="@jumlahMahasiswa.ToString()"
+                                  Label="Mahasiswa"
+                                  SubLabel="terdaftar"
+                                  ValueText="@($"{jumlahMahasiswa} mahasiswa terdaftar")"
+                                  Warna="amber" />
+                    <ProgressRing Persen="@PersenWaliAktif"
+                                  TeksTengah="@($"{PersenWaliAktif:0}%")"
+                                  Label="Wali Aktif"
+                                  SubLabel="@($"{jumlahWaliAktif}/{jumlahDosen} dosen")"
+                                  ValueText="@($"{PersenWaliAktif:0} persen dosen menjadi wali aktif")"
+                                  Warna="sukses" />
+                </div>
+            </section>
 
-    <div class="stat-grid mt-3">
-        <a href="dosen" class="modul-card">
-            <span class="stat-ikon stat-ikon-biru">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
-                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M3 9.5 12 5l9 4.5-9 4.5-9-4.5Z"></path>
-                    <path d="M6.5 11.8V16c0 1.5 2.5 2.7 5.5 2.7s5.5-1.2 5.5-2.7v-4.2"></path>
-                </svg>
-            </span>
-            <div>
-                <p class="modul-judul">Modul Dosen</p>
-                <p class="modul-desc">Tambah, ubah, hapus, dan telusuri data dosen beserta prodi dan NIDN-nya.</p>
-            </div>
-        </a>
+            <section class="dash-card dash-card-stretch" aria-labelledby="judulBeban">
+                <div class="dash-section-head mb-2">
+                    <div>
+                        <h2 id="judulBeban" class="dash-section-title">Analisis Beban Dosen Wali</h2>
+                        <p class="dash-section-sub">Tanpa bimbingan tampil di atas, lalu beban terbanyak</p>
+                    </div>
+                    <a href="dosen" class="dash-section-link">Kelola</a>
+                </div>
 
-        <a href="mahasiswa" class="modul-card">
-            <span class="stat-ikon stat-ikon-amber">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
-                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <circle cx="9" cy="8" r="3"></circle>
-                    <path d="M3.5 19c0-2.8 2.5-4.5 5.5-4.5s5.5 1.7 5.5 4.5"></path>
-                    <circle cx="17" cy="9" r="2.2"></circle>
-                    <path d="M16.2 14.6c2.3.2 4.3 1.7 4.3 4.4"></path>
-                </svg>
-            </span>
-            <div>
-                <p class="modul-judul">Modul Mahasiswa</p>
-                <p class="modul-desc">Kelola data mahasiswa beserta pemilihan dosen wali melalui dropdown.</p>
-            </div>
-        </a>
+                <div class="daftar-beban-stretch">
+                    <div class="daftar-beban-scroll" role="region" tabindex="0" aria-label="Daftar beban dosen wali, dapat digulir">
+                        @if (BebanDosen.Count == 0)
+                        {
+                            <p class="text-muted small mb-0 px-1">Belum ada data dosen.</p>
+                        }
+                        else
+                        {
+                            @foreach (var b in BebanDosen)
+                            {
+                                <div class="beban-baris" @key="b.DosenId">
+                                    <div class="d-flex align-items-center gap-2" style="min-inline-size:0; flex:1;">
+                                        <span class="avatar-lingkar avatar-sm @(b.JumlahBimbingan == 0 ? "avatar-merah" : "avatar-tint")" aria-hidden="true">
+                                            @FormatWaktu.Inisial(b.NamaDosen)
+                                        </span>
+                                        <div class="beban-nama">
+                                            <strong>@b.NamaDosen</strong>
+                                            <span class="beban-prodi">@b.Prodi</span>
+                                        </div>
+                                    </div>
+                                    <div class="beban-kanan">
+                                        @if (b.JumlahBimbingan == 0)
+                                        {
+                                            <span class="badge-kosong">Belum Ada Bimbingan</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="beban-jumlah">@b.JumlahBimbingan mahasiswa</span>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        }
+                    </div>
+                </div>
+            </section>
+        </div>
     </div>
 }
 
@@ -183,6 +208,8 @@ else
     private bool memuat = true;
     private bool gagal;
     private string? pesanGagal;
+
+    private double PersenWaliAktif => jumlahDosen == 0 ? 0 : Math.Round(jumlahWaliAktif * 100.0 / jumlahDosen);
 
     private sealed record BarisBeban(int DosenId, string NamaDosen, string Prodi, int JumlahBimbingan);
     private sealed record BarisAngkatan(int Angkatan, int Jumlah, double Persen, string PersenText);
@@ -200,7 +227,7 @@ else
                 .Select(d => new BarisBeban(
                     d.DosenId, d.NamaDosen, d.Prodi,
                     perDosen.GetValueOrDefault(d.DosenId, 0)))
-                .OrderBy(b => b.JumlahBimbingan > 0) // false (0 bimbingan) → urutan pertama
+                .OrderBy(b => b.JumlahBimbingan > 0)
                 .ThenByDescending(b => b.JumlahBimbingan)
                 .ThenBy(b => b.NamaDosen, StringComparer.OrdinalIgnoreCase)
                 .ToList();
@@ -228,7 +255,22 @@ else
         }
     }
 
-    protected override Task OnInitializedAsync() => MuatData();
+    protected override Task OnInitializedAsync()
+    {
+        if (!Session.SudahMemilihPeran)
+        {
+            Navigasi.NavigateTo("pilih-pengguna", replace: true);
+            return Task.CompletedTask;
+        }
+
+        if (Session.ActiveUserType != PeranPengguna.Petugas)
+        {
+            Navigasi.NavigateTo(Session.GetRuteBeranda(), replace: true);
+            return Task.CompletedTask;
+        }
+
+        return MuatData();
+    }
 
     private async Task MuatData()
     {

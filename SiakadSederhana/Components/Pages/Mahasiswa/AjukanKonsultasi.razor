@@ -1,0 +1,360 @@
+@page "/mahasiswa/ajukan"
+@page "/mahasiswa/ajukan/{JadwalId:int}"
+@page "/mahasiswa/ajukan/draft/{DraftId:int}"
+@implements IDisposable
+@inject UserSessionService Session
+@inject NetworkStatusService NetworkStatus
+@inject MahasiswaService MahasiswaService
+@inject JadwalService JadwalService
+@inject KonsultasiService KonsultasiService
+@inject LocalDatabaseService LocalDb
+@inject SyncService SyncService
+@inject ToastService Toast
+@inject NavigationManager Navigasi
+
+<PageTitle>Ajukan Konsultasi | SiAkademik</PageTitle>
+
+<a href="mahasiswa/jadwal" class="back-link">&larr; Kembali ke Pilih Jadwal</a>
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Ajukan Konsultasi Perwalian</h1>
+        <p class="page-subtitle">Pilih slot jadwal dosen wali dan tuliskan topik yang ingin dibahas</p>
+    </div>
+</div>
+
+<div class="siakad-card form-isi">
+    @if (memuat)
+    {
+        <LoadingSpinner Pesan="Memuat jadwal tersedia..." />
+    }
+    else
+    {
+        @if (dariCache)
+        {
+            <CacheNoticeBanner OnSegarkan="MuatSlotAsync" Sibuk="@memuat" />
+        }
+
+        @if (!string.IsNullOrWhiteSpace(pesanMuatGagal))
+        {
+            <div class="callout-box callout-peringatan mb-3 small">
+                @pesanMuatGagal Anda tetap dapat menuliskan topik dan deskripsi lalu menekan <strong>Simpan Draft</strong> secara lokal.
+            </div>
+        }
+        else if (daftarSlot.Count == 0)
+        {
+            <div class="callout-box callout-info mb-3 small">
+                Belum ada slot jadwal tersedia saat ini. Anda tetap dapat menyimpan topik dan deskripsi sebagai draft offline.
+            </div>
+        }
+
+        @if (draftSedangPending)
+        {
+            <div class="callout-box callout-peringatan mb-3 small">
+                Draft ini sedang berada dalam antrean sinkronisasi (<strong>Pending</strong>).
+                Untuk mencegah pengajuan ganda, buka <a href="mahasiswa/sinkronisasi" class="fw-semibold">halaman Sinkronisasi</a> untuk mengirim atau membatalkannya dari antrean.
+            </div>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(pesanKirimGagal))
+        {
+            <div class="mb-3">
+                <ErrorAlert Judul="Pengajuan gagal dikirim" Pesan="@pesanKirimGagal" />
+            </div>
+        }
+
+        <EditForm Model="@form" OnValidSubmit="KirimAsync">
+            <DataAnnotationsValidator />
+
+            <div class="mb-3">
+                <label for="slotJadwal" class="form-label fw-semibold">Jadwal Konsultasi <span class="wajib">*</span></label>
+                <span id="hintSlot" class="form-hint">Dosen wali: @namaDosenWali. Hanya slot berstatus Tersedia yang ditampilkan.</span>
+                <InputSelect id="slotJadwal" class="form-select" aria-describedby="hintSlot" @bind-Value="form.JadwalKonsultasiId" disabled="@sedangKirim">
+                    <option value="0">-- Pilih slot jadwal --</option>
+                    @foreach (var s in daftarSlot)
+                    {
+                        <option value="@s.JadwalKonsultasiId">
+                            @FormatWaktu.TanggalPendek(s.Tanggal) · @FormatWaktu.RentangJam(s.JamMulai, s.JamSelesai) (@(s.Metode == "TatapMuka" ? "Tatap Muka" : "Online"))
+                        </option>
+                    }
+                </InputSelect>
+                <ValidationMessage For="@(() => form.JadwalKonsultasiId)" />
+            </div>
+
+            @if (SlotTerpilih is not null)
+            {
+                <div class="callout-box callout-info mb-3 small">
+                    <strong>@FormatWaktu.Tanggal(SlotTerpilih.Tanggal)</strong> &middot; @FormatWaktu.RentangJam(SlotTerpilih.JamMulai, SlotTerpilih.JamSelesai)<br />
+                    Lokasi: @SlotTerpilih.Lokasi
+                    @if (!string.IsNullOrWhiteSpace(SlotTerpilih.Keterangan))
+                    {
+                        <br /><text>Catatan: @SlotTerpilih.Keterangan</text>
+                    }
+                </div>
+            }
+
+            <div class="mb-3">
+                <label for="topik" class="form-label fw-semibold">Topik Konsultasi <span class="wajib">*</span></label>
+                <span id="hintTopik" class="form-hint">Ringkas dan jelas, misalnya "Rencana pengambilan mata kuliah semester depan".</span>
+                <InputText id="topik" class="form-control" aria-describedby="hintTopik" maxlength="150" @bind-Value="form.Topik" disabled="@sedangKirim" />
+                <div class="char-counter">@form.Topik.Length/150</div>
+                <ValidationMessage For="@(() => form.Topik)" />
+            </div>
+
+            <div class="mb-3">
+                <label for="deskripsi" class="form-label fw-semibold">Deskripsi Permasalahan <span class="wajib">*</span></label>
+                <span id="hintDeskripsi" class="form-hint">Jelaskan detail pertanyaan atau hal yang ingin didiskusikan dengan dosen wali.</span>
+                <InputTextArea id="deskripsi" class="form-control" rows="4" aria-describedby="hintDeskripsi" maxlength="1000" @bind-Value="form.Deskripsi" disabled="@sedangKirim" />
+                <div class="char-counter">@form.Deskripsi.Length/1000</div>
+                <ValidationMessage For="@(() => form.Deskripsi)" />
+            </div>
+
+            <div class="d-flex flex-wrap gap-2 mt-4">
+                <button type="submit" class="btn btn-primary" disabled="@(sedangKirim || draftSedangPending || daftarSlot.Count == 0)">
+                    @if (sedangKirim)
+                    {
+                        <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                    }
+                    Kirim Pengajuan
+                </button>
+                <button type="button" class="btn btn-outline-primary" disabled="@(sedangKirim || draftSedangPending)" @onclick="SimpanDraftAsync">
+                    Simpan Draft
+                </button>
+                @if (tampilTombolAntrekan && form.JadwalKonsultasiId > 0 && !draftSedangPending)
+                {
+                    <button type="button" class="btn btn-navy" disabled="@sedangKirim" @onclick="AntrekanDraftAsync">
+                        Simpan &amp; Antrekan Sync
+                    </button>
+                }
+                <a href="@(_draftAktifId.HasValue || DraftId.HasValue ? "mahasiswa/draft" : "mahasiswa/jadwal")" class="btn btn-outline-secondary">Batal</a>
+            </div>
+        </EditForm>
+    }
+</div>
+
+@code {
+    [Parameter] public int? JadwalId { get; set; }
+    [Parameter] public int? DraftId { get; set; }
+
+    private AjukanFormModel form = new();
+    private List<JadwalKonsultasi> daftarSlot = new();
+    private string namaDosenWali = "-";
+    private bool memuat = true;
+    private bool dariCache;
+    private bool sedangKirim;
+    private bool tampilTombolAntrekan;
+    private bool draftSedangPending;
+    private int? _draftAktifId;
+    private (int? JadwalId, int? DraftId)? _paramTerakhir;
+    private string? pesanMuatGagal;
+    private string? pesanKirimGagal;
+
+    private JadwalKonsultasi? SlotTerpilih =>
+        daftarSlot.FirstOrDefault(s => s.JadwalKonsultasiId == form.JadwalKonsultasiId);
+
+    protected override void OnInitialized()
+    {
+        NetworkStatus.StatusBerubah += OnStatusBerubah;
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var kunci = (JadwalId, DraftId);
+        if (_paramTerakhir == kunci) return;
+        _paramTerakhir = kunci;
+
+        form = new AjukanFormModel();
+        _draftAktifId = null;
+        draftSedangPending = false;
+        tampilTombolAntrekan = false;
+        pesanKirimGagal = null;
+
+        if (DraftId.HasValue && DraftId.Value > 0)
+        {
+            var draft = await LocalDb.AmbilDraftByIdAsync(DraftId.Value);
+            if (draft is not null && draft.MahasiswaId == Session.ActiveMahasiswaId)
+            {
+                _draftAktifId = draft.LocalId;
+                form.JadwalKonsultasiId = draft.JadwalKonsultasiId ?? 0;
+                form.Topik = string.Equals(draft.Topik.Trim(), "(Tanpa topik)", StringComparison.OrdinalIgnoreCase)
+                    ? string.Empty
+                    : draft.Topik;
+                form.Deskripsi = draft.Deskripsi;
+                draftSedangPending = await LocalDb.CariPendingAsync(SyncEntityType.KonsultasiDraft, draft.LocalId) is not null;
+            }
+            else
+            {
+                pesanKirimGagal = "Draft tidak ditemukan atau bukan milik akun mahasiswa aktif. Anda dapat membuat pengajuan baru.";
+            }
+        }
+        else if (JadwalId.HasValue && JadwalId.Value > 0)
+        {
+            form.JadwalKonsultasiId = JadwalId.Value;
+        }
+
+        await MuatSlotAsync();
+    }
+
+    private async Task MuatSlotAsync()
+    {
+        if (Session.ActiveMahasiswaId <= 0) return;
+
+        memuat = true;
+        pesanMuatGagal = null;
+        StateHasChanged();
+
+        var mhsHasil = await MahasiswaService.GetByIdAsync(Session.ActiveMahasiswaId, gunakanCache: true);
+        if (!mhsHasil.Berhasil || mhsHasil.Data is null)
+        {
+            memuat = false;
+            dariCache = false;
+            pesanMuatGagal = mhsHasil.Pesan ?? "Gagal memuat profil mahasiswa.";
+            return;
+        }
+
+        namaDosenWali = mhsHasil.Data.NamaDosenWali;
+        var slotHasil = await JadwalService.GetTersediaByDosenAsync(mhsHasil.Data.DosenId, gunakanCache: true);
+        memuat = false;
+
+        if (!slotHasil.Berhasil || slotHasil.Data is null)
+        {
+            dariCache = mhsHasil.DariCache;
+            pesanMuatGagal = slotHasil.Pesan ?? "Gagal memuat jadwal tersedia.";
+            return;
+        }
+
+        daftarSlot = slotHasil.Data;
+        dariCache = mhsHasil.DariCache || slotHasil.DariCache;
+        if (form.JadwalKonsultasiId > 0 && !daftarSlot.Any(s => s.JadwalKonsultasiId == form.JadwalKonsultasiId))
+        {
+            form.JadwalKonsultasiId = 0;
+            pesanKirimGagal = "Slot yang sebelumnya Anda pilih sudah tidak tersedia. Silakan pilih slot lain.";
+        }
+    }
+
+    private async Task KirimAsync()
+    {
+        if (sedangKirim || draftSedangPending) return;
+        pesanKirimGagal = null;
+
+        if (string.IsNullOrWhiteSpace(form.Topik) || string.IsNullOrWhiteSpace(form.Deskripsi))
+        {
+            pesanKirimGagal = "Topik dan deskripsi wajib diisi.";
+            return;
+        }
+
+        sedangKirim = true;
+        var hasil = await KonsultasiService.AjukanAsync(new CreateKonsultasiRequest
+        {
+            JadwalKonsultasiId = form.JadwalKonsultasiId,
+            MahasiswaId = Session.ActiveMahasiswaId,
+            Topik = form.Topik.Trim(),
+            Deskripsi = form.Deskripsi.Trim()
+        });
+        sedangKirim = false;
+
+        if (hasil.Berhasil && hasil.Data is not null)
+        {
+            if (_draftAktifId.HasValue && _draftAktifId.Value > 0)
+                await LocalDb.HapusDraftAsync(_draftAktifId.Value);
+
+            Toast.Sukses("Permohonan konsultasi berhasil diajukan.");
+            Navigasi.NavigateTo($"mahasiswa/konsultasi/{hasil.Data.KonsultasiId}", replace: true);
+        }
+        else if (hasil.IsNetworkError)
+        {
+            tampilTombolAntrekan = true;
+            pesanKirimGagal = (hasil.Pesan ?? "Koneksi gagal.") +
+                              " Anda dapat menyimpan sebagai draft lokal atau memasukkannya ke antrean sinkronisasi.";
+        }
+        else
+        {
+            tampilTombolAntrekan = false;
+            pesanKirimGagal = hasil.Pesan ?? "Gagal mengirim permohonan konsultasi.";
+            if (hasil.StatusCode == 409)
+            {
+                // Slot baru saja diambil mahasiswa lain -> muat ulang daftar tersedia.
+                var pesan = pesanKirimGagal;
+                form.JadwalKonsultasiId = 0;
+                await MuatSlotAsync();
+                pesanKirimGagal = pesan;
+            }
+        }
+    }
+
+    private async Task<DraftKonsultasi?> SimpanDraftInternalAsync()
+    {
+        if (string.IsNullOrWhiteSpace(form.Topik) && string.IsNullOrWhiteSpace(form.Deskripsi))
+        {
+            pesanKirimGagal = "Isi minimal topik atau deskripsi sebelum menyimpan draft.";
+            return null;
+        }
+
+        var slot = SlotTerpilih;
+        var draft = new DraftKonsultasi
+        {
+            LocalId = _draftAktifId ?? 0,
+            MahasiswaId = Session.ActiveMahasiswaId,
+            JadwalKonsultasiId = form.JadwalKonsultasiId > 0 ? form.JadwalKonsultasiId : null,
+            RingkasanJadwal = slot is null
+                ? null
+                : $"{FormatWaktu.TanggalPendek(slot.Tanggal)} · {FormatWaktu.RentangJam(slot.JamMulai, slot.JamSelesai)}",
+            Topik = string.IsNullOrWhiteSpace(form.Topik) ? "(Tanpa topik)" : form.Topik.Trim(),
+            Deskripsi = form.Deskripsi.Trim()
+        };
+
+        var savedId = await LocalDb.SimpanDraftAsync(draft);
+        draft.LocalId = savedId;
+        _draftAktifId = savedId;
+        return draft;
+    }
+
+    private async Task SimpanDraftAsync()
+    {
+        if (sedangKirim || draftSedangPending) return;
+        pesanKirimGagal = null;
+        sedangKirim = true;
+        try
+        {
+            var draft = await SimpanDraftInternalAsync();
+            if (draft is null) return;
+
+            Toast.Sukses("Draft konsultasi disimpan di perangkat.");
+            Navigasi.NavigateTo("mahasiswa/draft", replace: true);
+        }
+        finally
+        {
+            sedangKirim = false;
+        }
+    }
+
+    private async Task AntrekanDraftAsync()
+    {
+        if (sedangKirim || draftSedangPending) return;
+        pesanKirimGagal = null;
+        sedangKirim = true;
+        try
+        {
+            var draft = await SimpanDraftInternalAsync();
+            if (draft is null) return;
+
+            var (_, _, err) = await SyncService.AntrekanDraftAsync(draft);
+            if (!string.IsNullOrWhiteSpace(err))
+            {
+                pesanKirimGagal = err;
+                return;
+            }
+
+            Toast.Peringatan("Draft disimpan dan dimasukkan ke antrean Sinkronisasi.");
+            Navigasi.NavigateTo("mahasiswa/sinkronisasi", replace: true);
+        }
+        finally
+        {
+            sedangKirim = false;
+        }
+    }
+
+    private void OnStatusBerubah() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => NetworkStatus.StatusBerubah -= OnStatusBerubah;
+}
