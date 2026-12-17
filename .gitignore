@@ -366,5 +366,24 @@ FodyWeavers.xsd
 *.db
 *.db-shm
 *.db-wal
-# OpenCode agent session files
+*.db3
+*.db3-shm
+*.db3-wal
+
+# Dokumen perencanaan & konfigurasi alat bantu AI / development lokal
+# (Penggunaan alat bantu AI tetap dideklarasikan secara transparan di README.md)
+PRD.md
+AGENTS.md
+GEMINI.md
+CLAUDE.md
+PLAN.md
+TODO.md
+NOTES.md
+.agents/
+.agent/
 .opencode/
+.claude/
+.cursor/
+.gemini/
+.windsurf/
+docs/branding/
