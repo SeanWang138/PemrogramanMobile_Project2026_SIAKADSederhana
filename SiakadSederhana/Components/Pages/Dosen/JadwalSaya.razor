@@ -1,0 +1,237 @@
+@page "/dosen/jadwal"
+@implements IDisposable
+@inject UserSessionService Session
+@inject NetworkStatusService NetworkStatus
+@inject JadwalService JadwalService
+@inject ToastService Toast
+@inject NavigationManager Navigasi
+
+<PageTitle>Jadwal Saya | SiAkademik</PageTitle>
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Jadwal Konsultasi Saya</h1>
+        <p class="page-subtitle">Kelola slot jadwal yang dapat dipilih mahasiswa bimbingan</p>
+    </div>
+    <button type="button" class="btn btn-primary" @onclick="KeTambah" disabled="@(!NetworkStatus.IsOnline)">
+        <svg class="ikon-kecil" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <path d="M12 5v14M5 12h14"></path>
+        </svg>
+        Tambah Jadwal
+    </button>
+</div>
+
+@if (!NetworkStatus.IsOnline)
+{
+    <div class="callout-box callout-peringatan mb-3">
+        Aksi tambah, ubah, dan hapus jadwal memerlukan koneksi aktif ke server API.
+    </div>
+}
+
+@if (dariCache && !memuat)
+{
+    <CacheNoticeBanner OnSegarkan="MuatDataAsync" Sibuk="@memuat" />
+}
+
+@if (memuat)
+{
+    <div class="siakad-card">
+        <LoadingSpinner Pesan="Memuat daftar jadwal..." />
+    </div>
+}
+else if (!string.IsNullOrWhiteSpace(pesanGagal))
+{
+    <div class="siakad-card">
+        <ErrorAlert Pesan="@pesanGagal" CobaLagi="MuatDataAsync" />
+    </div>
+}
+else if (daftar.Count == 0)
+{
+    <div class="siakad-card">
+        <EmptyState Pesan="Belum ada jadwal konsultasi."
+                    SubPesan="@(NetworkStatus.IsOnline ? "Buat slot jadwal pertama agar mahasiswa wali Anda dapat mengajukan konsultasi." : "Hubungkan ke server API untuk menambahkan slot jadwal baru.")"
+                    TeksAksi="Tambah Jadwal"
+                    Aksi="@(NetworkStatus.IsOnline ? EventCallback.Factory.Create(this, KeTambah) : default)" />
+    </div>
+}
+else
+{
+    <div class="filter-chips" role="group" aria-label="Filter status jadwal">
+        @foreach (var s in new[] { "Semua", "Tersedia", "Dipesan", "Dibatalkan" })
+        {
+            var jumlah = s == "Semua" ? daftar.Count : daftar.Count(j => j.StatusJadwal == s);
+            <button type="button"
+                    class="filter-chip @(filterStatus == s ? "aktif" : "")"
+                    aria-pressed="@(filterStatus == s)"
+                    @onclick="() => filterStatus = s">
+                @s <span class="chip-count">@jumlah</span>
+            </button>
+        }
+    </div>
+
+    @if (DaftarTampil.Count == 0)
+    {
+        <div class="siakad-card">
+            <EmptyState Pesan="Tidak ada jadwal dengan status ini." SubPesan="Pilih filter status lain untuk melihat seluruh jadwal." />
+        </div>
+    }
+    else
+    {
+        <div class="item-grid">
+            @foreach (var j in DaftarTampil)
+            {
+                var terkunci = j.StatusJadwal == "Dipesan";
+                <article class="item-card" @key="j.JadwalKonsultasiId">
+                    <div class="item-card-header">
+                        <h2 class="item-card-title">@FormatWaktu.Tanggal(j.Tanggal)</h2>
+                        <div class="d-flex flex-wrap gap-1">
+                            <StatusBadge Status="@j.Metode" Kategori="metode" />
+                            <StatusBadge Status="@j.StatusJadwal" />
+                        </div>
+                    </div>
+
+                    <div class="item-card-meta">
+                        <div class="meta-row">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="12" cy="12" r="9"></circle>
+                                <path d="M12 7v5l3 2"></path>
+                            </svg>
+                            <span>@FormatWaktu.RentangJam(j.JamMulai, j.JamSelesai)</span>
+                        </div>
+                        <div class="meta-row">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z"></path>
+                                <circle cx="12" cy="11" r="2.2"></circle>
+                            </svg>
+                            @if (FormatWaktu.AdalahTautanHttp(j.Lokasi))
+                            {
+                                <a href="@j.Lokasi" target="_blank" rel="noopener noreferrer">@j.Lokasi</a>
+                            }
+                            else
+                            {
+                                <span>@j.Lokasi</span>
+                            }
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(j.Keterangan))
+                        {
+                            <p class="mb-0 mt-1">@j.Keterangan</p>
+                        }
+                        @if (j.AdaRiwayatKonsultasi)
+                        {
+                            <span class="small text-muted fst-italic">Memiliki riwayat konsultasi (tidak dapat dihapus).</span>
+                        }
+                    </div>
+
+                    <div class="item-card-actions">
+                        <button type="button"
+                                class="btn btn-sm btn-outline-primary"
+                                disabled="@(terkunci || !NetworkStatus.IsOnline)"
+                                @onclick="() => KeUbah(j.JadwalKonsultasiId)">
+                            Ubah
+                        </button>
+                        <button type="button"
+                                class="btn btn-sm btn-outline-danger"
+                                disabled="@(j.AdaRiwayatKonsultasi || !NetworkStatus.IsOnline)"
+                                @onclick="() => MintaHapus(j)">
+                            Hapus
+                        </button>
+                    </div>
+                </article>
+            }
+        </div>
+    }
+}
+
+<ConfirmDialog @bind-Visible="tampilKonfirmasi"
+               Varian="DialogVarian.Bahaya"
+               Judul="Hapus Jadwal Konsultasi"
+               Pesan="Jadwal yang dihapus tidak dapat dikembalikan."
+               Detail="@detailHapus"
+               TeksKonfirmasi="Hapus Jadwal"
+               Sibuk="@sedangHapus"
+               OnKonfirmasi="KonfirmasiHapusAsync" />
+
+@code {
+    private List<JadwalKonsultasi> daftar = new();
+    private string filterStatus = "Semua";
+    private bool memuat = true;
+    private bool dariCache;
+    private string? pesanGagal;
+    private bool tampilKonfirmasi;
+    private bool sedangHapus;
+    private JadwalKonsultasi? jadwalAkanDihapus;
+    private string? detailHapus;
+
+    private List<JadwalKonsultasi> DaftarTampil =>
+        (filterStatus == "Semua" ? daftar : daftar.Where(j => j.StatusJadwal == filterStatus))
+        .OrderByDescending(j => j.Tanggal)
+        .ThenBy(j => j.JamMulai)
+        .ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        NetworkStatus.StatusBerubah += OnStatusBerubah;
+        await MuatDataAsync();
+    }
+
+    private async Task MuatDataAsync()
+    {
+        if (Session.ActiveDosenId <= 0) return;
+
+        memuat = true;
+        pesanGagal = null;
+        StateHasChanged();
+
+        var hasil = await JadwalService.GetByDosenAsync(Session.ActiveDosenId, gunakanCache: true);
+        memuat = false;
+
+        if (hasil.Berhasil && hasil.Data is not null)
+        {
+            daftar = hasil.Data;
+            dariCache = hasil.DariCache;
+        }
+        else
+        {
+            dariCache = false;
+            pesanGagal = hasil.Pesan ?? "Gagal memuat jadwal konsultasi.";
+        }
+    }
+
+    private void KeTambah() => Navigasi.NavigateTo("dosen/jadwal/tambah");
+
+    private void KeUbah(int id) => Navigasi.NavigateTo($"dosen/jadwal/edit/{id}");
+
+    private void MintaHapus(JadwalKonsultasi jadwal)
+    {
+        jadwalAkanDihapus = jadwal;
+        detailHapus = $"{FormatWaktu.Tanggal(jadwal.Tanggal)} · {FormatWaktu.RentangJam(jadwal.JamMulai, jadwal.JamSelesai)}";
+        tampilKonfirmasi = true;
+    }
+
+    private async Task KonfirmasiHapusAsync()
+    {
+        if (jadwalAkanDihapus is null || sedangHapus) return;
+
+        sedangHapus = true;
+        var hasil = await JadwalService.HapusAsync(jadwalAkanDihapus.JadwalKonsultasiId);
+        sedangHapus = false;
+        tampilKonfirmasi = false;
+
+        if (hasil.Berhasil)
+        {
+            daftar.RemoveAll(j => j.JadwalKonsultasiId == jadwalAkanDihapus.JadwalKonsultasiId);
+            Toast.Sukses("Jadwal konsultasi berhasil dihapus.");
+        }
+        else
+        {
+            Toast.Gagal(hasil.Pesan ?? "Gagal menghapus jadwal.");
+            await MuatDataAsync();
+        }
+
+        jadwalAkanDihapus = null;
+    }
+
+    private void OnStatusBerubah() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => NetworkStatus.StatusBerubah -= OnStatusBerubah;
+}

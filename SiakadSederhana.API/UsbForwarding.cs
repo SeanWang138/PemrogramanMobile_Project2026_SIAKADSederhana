@@ -10,12 +10,12 @@ namespace SiakadSederhana.API
     /// </summary>
     public static class UsbForwarding
     {
-        // Port yang sama dengan launchSettings.json (applicationUrl) dan MauiProgram.cs.
-        private const int Port = 5103;
+        private const int DefaultPort = 5103;
 
         /// <summary>Mencoba membuat forwarding USB. Tidak pernah melempar exception.</summary>
-        public static void CobaAktifkan()
+        public static void CobaAktifkan(IConfiguration? configuration = null)
         {
+            var port = ResolvePort(configuration);
             try
             {
                 var adb = CariAdb();
@@ -28,7 +28,7 @@ namespace SiakadSederhana.API
                 var psi = new ProcessStartInfo
                 {
                     FileName = adb,
-                    Arguments = $"reverse tcp:{Port} tcp:{Port}",
+                    Arguments = $"reverse tcp:{port} tcp:{port}",
                     RedirectStandardOutput = true,
                     RedirectStandardError = true,
                     UseShellExecute = false,
@@ -50,7 +50,7 @@ namespace SiakadSederhana.API
                 }
 
                 if (proses.ExitCode == 0)
-                    Console.WriteLine($"  OK: USB forwarding aktif - HP localhost:{Port} -> PC (adb reverse).");
+                    Console.WriteLine($"  OK: USB forwarding aktif - HP localhost:{port} -> PC (adb reverse).");
                 else
                     Console.WriteLine($"  Info: USB forwarding tidak aktif - {Bersih(stderr)} (biasanya HP belum terpasang; API tetap jalan).");
             }
@@ -111,6 +111,39 @@ namespace SiakadSederhana.API
             }
 
             return null;
+        }
+
+        internal static int ResolvePort(IConfiguration? configuration)
+        {
+            var urls = configuration?["urls"]
+                ?? configuration?["ASPNETCORE_URLS"]
+                ?? Environment.GetEnvironmentVariable("ASPNETCORE_URLS");
+
+            if (!string.IsNullOrWhiteSpace(urls))
+            {
+                foreach (var entri in urls.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                {
+                    var normal = entri
+                        .Replace("://*:", "://localhost:", StringComparison.Ordinal)
+                        .Replace("://+:", "://localhost:", StringComparison.Ordinal);
+
+                    // Hanya teruskan skema HTTP agar cocok dengan konfigurasi klien MAUI.
+                    if (Uri.TryCreate(normal, UriKind.Absolute, out var uri) &&
+                        uri.Scheme.Equals(Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase) &&
+                        uri.Port is > 0 and <= 65535)
+                    {
+                        return uri.Port;
+                    }
+                }
+            }
+
+            if (int.TryParse(configuration?["ApiOptions:Port"], out var configuredPort) &&
+                configuredPort is > 0 and <= 65535)
+            {
+                return configuredPort;
+            }
+
+            return DefaultPort;
         }
 
         private static string Bersih(string teks) =>

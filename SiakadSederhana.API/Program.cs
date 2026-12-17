@@ -1,26 +1,29 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using SiakadSederhana.API.Data;
+using SiakadSederhana.API.Options;
 
 namespace SiakadSederhana.API
 {
     public class Program
     {
-        public static void Main(string[] args)
+        public static async Task Main(string[] args)
         {
             var builder = WebApplication.CreateBuilder(args);
-
-            // Add services to the container.
 
             builder.Services.AddControllers();
             builder.Services.AddEndpointsApiExplorer();
             builder.Services.AddSwaggerGen();
+            builder.Services.Configure<CheckInOptions>(
+                builder.Configuration.GetSection(CheckInOptions.SectionName));
 
+            var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+                ?? "Data Source=siakad.db";
             builder.Services.AddDbContext<SiakadDbContext>(options =>
-                options.UseSqlite("Data Source=siakad.db"));
+                options.UseSqlite(connectionString));
 
             var app = builder.Build();
 
-            // Configure the HTTP request pipeline.
             if (app.Environment.IsDevelopment())
             {
                 app.UseSwagger();
@@ -34,17 +37,32 @@ namespace SiakadSederhana.API
             app.UseAuthorization();
             app.MapControllers();
 
-            using (var scope = app.Services.CreateScope())
+            // Lewati migrasi, seed, dan adb reverse saat tooling design-time (dotnet ef) dijalankan.
+            if (!EF.IsDesignTime)
             {
-                var db = scope.ServiceProvider.GetRequiredService<SiakadDbContext>();
-                db.Database.Migrate();
+                var isTesting = app.Environment.IsEnvironment("Testing");
+
+                using (var scope = app.Services.CreateScope())
+                {
+                    var db = scope.ServiceProvider.GetRequiredService<SiakadDbContext>();
+                    await db.Database.MigrateAsync();
+
+                    if (!isTesting)
+                    {
+                        var checkInOptions = scope.ServiceProvider
+                            .GetRequiredService<IOptions<CheckInOptions>>().Value;
+                        await DbInitializer.SeedDemoAsync(db, checkInOptions.ResolveTimeZone());
+                    }
+                }
+
+                // USB forwarding otomatis dilewati saat Testing agar xUnit tidak memanggil adb.exe.
+                if (!isTesting)
+                {
+                    UsbForwarding.CobaAktifkan(app.Configuration);
+                }
             }
 
-            // USB forwarding otomatis agar HP dapat mengakses API via localhost:5103
-            // tanpa perintah "adb reverse" manual (best-effort, lihat UsbForwarding.cs).
-            UsbForwarding.CobaAktifkan();
-
-            app.Run();
+            await app.RunAsync();
         }
     }
 }

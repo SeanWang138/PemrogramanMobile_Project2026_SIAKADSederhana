@@ -1,16 +1,31 @@
 @implements IDisposable
 @inject ToastService Toast
+@inject IJSRuntime JS
 
-<div class="toast-container" aria-live="polite" aria-atomic="true">
+<div @ref="_containerRef"
+     class="toast-container"
+     popover="manual"
+     role="region"
+     aria-label="Notifikasi"
+     aria-live="polite"
+     aria-atomic="false">
     @foreach (var item in daftar)
     {
-        <div class="toast-blazor @(item.Jenis == ToastJenis.Sukses ? "toast-sukses" : "toast-gagal")">
+        <div class="toast-blazor @KelasToast(item.Jenis)" @key="item.Id">
             @if (item.Jenis == ToastJenis.Sukses)
             {
                 <svg class="ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                      stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <circle cx="12" cy="12" r="9"></circle>
                     <path d="m8.5 12.5 2.5 2.5 4.5-5"></path>
+                </svg>
+            }
+            else if (item.Jenis == ToastJenis.Peringatan)
+            {
+                <svg class="ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                    <path d="M12 9v4M12 17h.01"></path>
                 </svg>
             }
             else
@@ -31,29 +46,77 @@
 
 @code {
     private readonly List<ToastItem> daftar = new();
+    private ElementReference _containerRef;
+    private bool _popoverTerbuka;
+    private bool _disposed;
 
     protected override void OnInitialized() => Toast.AdaToastBaru += Tambah;
 
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        var harusTerbuka = daftar.Count > 0;
+        if (harusTerbuka == _popoverTerbuka)
+            return;
+
+        _popoverTerbuka = harusTerbuka;
+        try
+        {
+            await JS.InvokeVoidAsync("siakad.syncPopover", _containerRef, harusTerbuka);
+        }
+        catch (Exception ex) when (ex is JSException or ObjectDisposedException or TaskCanceledException)
+        {
+            // Abaikan saat komponen/webview dilepas.
+        }
+    }
+
     private void Tambah(ToastItem item)
     {
-        _ = TampilkanAsync(item);
+        if (!_disposed)
+            _ = TampilkanAsync(item);
     }
 
     private async Task TampilkanAsync(ToastItem item)
     {
-        daftar.Add(item);
-        await InvokeAsync(StateHasChanged);
+        try
+        {
+            await InvokeAsync(() =>
+            {
+                if (_disposed) return;
+                daftar.Add(item);
+                StateHasChanged();
+            });
 
-        await Task.Delay(TimeSpan.FromSeconds(4));
-        daftar.Remove(item);
-        await InvokeAsync(StateHasChanged);
+            await Task.Delay(TimeSpan.FromSeconds(4));
+
+            await InvokeAsync(() =>
+            {
+                if (_disposed) return;
+                if (daftar.Remove(item))
+                    StateHasChanged();
+            });
+        }
+        catch (ObjectDisposedException)
+        {
+            // Komponen sudah di-dispose sebelum timer selesai.
+        }
     }
 
     private void Tutup(ToastItem item)
     {
-        daftar.Remove(item);
-        StateHasChanged();
+        if (daftar.Remove(item))
+            StateHasChanged();
     }
 
-    public void Dispose() => Toast.AdaToastBaru -= Tambah;
+    private static string KelasToast(ToastJenis jenis) => jenis switch
+    {
+        ToastJenis.Sukses => "toast-sukses",
+        ToastJenis.Peringatan => "toast-peringatan",
+        _ => "toast-gagal"
+    };
+
+    public void Dispose()
+    {
+        _disposed = true;
+        Toast.AdaToastBaru -= Tambah;
+    }
 }

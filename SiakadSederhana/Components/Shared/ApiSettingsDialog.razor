@@ -1,0 +1,231 @@
+@implements IAsyncDisposable
+@inject IApiBaseUrlProvider BaseUrlProvider
+@inject NetworkStatusService NetworkStatus
+@inject AppNavigationService AppNav
+@inject IJSRuntime JS
+
+<dialog @ref="_dialogRef"
+        class="siakad-dialog"
+        aria-labelledby="@_judulId"
+        closedby="@(menguji ? "none" : "any")"
+        @onclose="OnDialogClosed"
+        @oncancel:preventDefault="menguji">
+    <div class="dialog-box-form">
+        <div class="dialog-header-row">
+            <div>
+                <h2 class="dialog-judul" id="@_judulId">Pengaturan Server API</h2>
+                <p class="page-subtitle mt-1 mb-0">Ubah alamat server untuk demo Wi-Fi LAN atau Dev Tunnel.</p>
+            </div>
+            <button type="button" class="dialog-close-btn" @onclick="TutupAsync" disabled="@menguji" aria-label="Tutup dialog">
+                &times;
+            </button>
+        </div>
+
+        <div class="mb-2">
+            <label for="@_inputId" class="form-label fw-semibold">Alamat Base URL API</label>
+            <span id="@_hintId" class="form-hint">
+                Default perangkat ini: <code>@DefaultUrlTeks</code>. Kosongkan untuk kembali ke default.
+            </span>
+            <input id="@_inputId"
+                   type="url"
+                   class="form-control"
+                   aria-describedby="@_hintId"
+                   placeholder="@DefaultUrlTeks"
+                   autocapitalize="none"
+                   autocorrect="off"
+                   spellcheck="false"
+                   @bind="inputUrl"
+                   @bind:event="oninput"
+                   disabled="@menguji"
+                   autofocus />
+        </div>
+
+        <div class="small text-muted">
+            Aktif saat ini: <code>@BaseUrlProvider.GetBaseUri().ToString().TrimEnd('/')</code>
+            @if (BaseUrlProvider.HasOverride)
+            {
+                <span class="ms-1">(override)</span>
+            }
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(pesanStatus))
+        {
+            <div class="dialog-inline-status @(statusSukses ? "status-sukses" : "status-bahaya")" role="status">
+                @pesanStatus
+            </div>
+        }
+
+        <div class="dialog-aksi">
+            <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="ResetAsync" disabled="@menguji">
+                Reset Default
+            </button>
+            <button type="button" class="btn btn-outline-primary btn-sm" @onclick="TesKoneksiAsync" disabled="@menguji">
+                @if (menguji)
+                {
+                    <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                }
+                Tes Koneksi
+            </button>
+            <button type="button" class="btn btn-primary btn-sm" @onclick="SimpanAsync" disabled="@menguji">
+                Simpan
+            </button>
+        </div>
+    </div>
+</dialog>
+
+@code {
+    private readonly string _judulId = $"api-dlg-judul-{Guid.NewGuid():N}";
+    private readonly string _inputId = $"api-dlg-url-{Guid.NewGuid():N}";
+    private readonly string _hintId = $"api-dlg-hint-{Guid.NewGuid():N}";
+
+    private ElementReference _dialogRef;
+    private bool _terbukaDiDom;
+    private Guid? _modalId;
+    private string inputUrl = string.Empty;
+    private bool menguji;
+    private bool statusSukses;
+    private string? pesanStatus;
+
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+    [Parameter] public EventCallback OnTersimpan { get; set; }
+
+    private string DefaultUrlTeks => BaseUrlProvider.GetDefaultBaseUri().ToString().TrimEnd('/');
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Visible && !_terbukaDiDom)
+        {
+            _terbukaDiDom = true;
+            inputUrl = BaseUrlProvider.GetOverrideUrl()?.TrimEnd('/') ?? string.Empty;
+            pesanStatus = null;
+            statusSukses = false;
+            StateHasChanged();
+
+            _modalId = AppNav.DaftarModal(() =>
+            {
+                if (menguji) return false;
+                _ = InvokeAsync(TutupAsync);
+                return true;
+            });
+            await PanggilJsAsync("siakad.showModal");
+        }
+        else if (!Visible && _terbukaDiDom)
+        {
+            _terbukaDiDom = false;
+            LepasModal();
+            await PanggilJsAsync("siakad.closeModal");
+        }
+    }
+
+    private async Task TesKoneksiAsync()
+    {
+        pesanStatus = null;
+        Uri target;
+
+        if (string.IsNullOrWhiteSpace(inputUrl))
+        {
+            target = BaseUrlProvider.GetDefaultBaseUri();
+        }
+        else if (BaseUrlProvider.TryNormalizeUrl(inputUrl, out var parsed, out var err) && parsed is not null)
+        {
+            target = parsed;
+        }
+        else
+        {
+            statusSukses = false;
+            pesanStatus = err;
+            return;
+        }
+
+        menguji = true;
+        var hasil = await NetworkStatus.CekKoneksiAsync(target);
+        menguji = false;
+
+        statusSukses = hasil.Berhasil;
+        pesanStatus = hasil.Berhasil ? hasil.Data : hasil.Pesan;
+    }
+
+    private async Task SimpanAsync()
+    {
+        if (menguji) return;
+        if (!BaseUrlProvider.TrySetOverrideUrl(inputUrl, out var err))
+        {
+            statusSukses = false;
+            pesanStatus = err;
+            return;
+        }
+
+        menguji = true;
+        try
+        {
+            await OnTersimpan.InvokeAsync();
+        }
+        finally
+        {
+            menguji = false;
+        }
+        await VisibleChanged.InvokeAsync(false);
+    }
+
+    private async Task ResetAsync()
+    {
+        if (menguji) return;
+        BaseUrlProvider.ResetOverrideUrl();
+        inputUrl = string.Empty;
+        statusSukses = true;
+        pesanStatus = $"Dikembalikan ke default: {DefaultUrlTeks}";
+
+        menguji = true;
+        try
+        {
+            await OnTersimpan.InvokeAsync();
+        }
+        finally
+        {
+            menguji = false;
+        }
+    }
+
+    private async Task OnDialogClosed()
+    {
+        if (!_terbukaDiDom) return;
+        _terbukaDiDom = false;
+        LepasModal();
+        if (Visible)
+            await VisibleChanged.InvokeAsync(false);
+    }
+
+    private Task TutupAsync() => menguji ? Task.CompletedTask : VisibleChanged.InvokeAsync(false);
+
+    private void LepasModal()
+    {
+        if (_modalId.HasValue)
+        {
+            AppNav.HapusModal(_modalId.Value);
+            _modalId = null;
+        }
+    }
+
+    private async Task PanggilJsAsync(string fn)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync(fn, _dialogRef);
+        }
+        catch (Exception ex) when (ex is JSException or ObjectDisposedException or TaskCanceledException)
+        {
+            // Abaikan saat komponen dilepas.
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        LepasModal();
+        if (_terbukaDiDom)
+        {
+            _terbukaDiDom = false;
+            await PanggilJsAsync("siakad.closeModal");
+        }
+    }
+}

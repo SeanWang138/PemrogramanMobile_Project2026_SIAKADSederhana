@@ -1,0 +1,492 @@
+@page "/mahasiswa/sinkronisasi"
+@implements IDisposable
+@inject UserSessionService Session
+@inject NetworkStatusService NetworkStatus
+@inject IApiBaseUrlProvider BaseUrlProvider
+@inject LocalDatabaseService LocalDb
+@inject SyncService SyncService
+@inject ToastService Toast
+
+<PageTitle>Sinkronisasi | SiAkademik</PageTitle>
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Sinkronisasi Offline</h1>
+        <p class="page-subtitle">Pantau konektivitas dan kirim antrean check-in atau draft ke server API</p>
+    </div>
+</div>
+
+<section class="siakad-card mb-3" aria-label="Status koneksi dan kontrol sinkronisasi">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <StatusBadge Status="@(NetworkStatus.IsOnline ? "Online" : "Offline")" Kategori="jaringan" />
+            <span class="small text-muted">
+                Sinkron terakhir: <strong>@Session.FormatWaktuSinkronisasi()</strong>
+            </span>
+        </div>
+        <span class="small text-muted">
+            Server: <code>@BaseUrlProvider.GetBaseUri().ToString().TrimEnd('/')</code>
+        </span>
+    </div>
+
+    @if (!NetworkStatus.IsOnline && !string.IsNullOrWhiteSpace(NetworkStatus.LastError))
+    {
+        <p class="small text-muted mb-2">@NetworkStatus.LastError</p>
+    }
+
+    @if (ringkasanTerakhir is not null)
+    {
+        <div class="callout-box @KelasRingkasan(ringkasanTerakhir) small mt-2 mb-3" role="status">
+            @ringkasanTerakhir.Pesan
+        </div>
+    }
+
+    <div class="d-flex flex-wrap gap-2 mt-3">
+        <button type="button"
+                class="btn btn-primary"
+                disabled="@SyncService.SedangSinkron"
+                @onclick="SinkronkanSekarangAsync">
+            @if (SyncService.SedangSinkron)
+            {
+                <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                <span>Menyinkronkan...</span>
+            }
+            else
+            {
+                <svg class="ikon-kecil" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 12a9 9 0 0 0-15.5-6.3L3 8"></path>
+                    <path d="M3 3v5h5"></path>
+                    <path d="M3 12a9 9 0 0 0 15.5 6.3L21 16"></path>
+                    <path d="M16 16h5v5"></path>
+                </svg>
+                <span>Sinkronkan Sekarang</span>
+            }
+        </button>
+
+        <button type="button"
+                class="btn btn-outline-primary"
+                disabled="@(NetworkStatus.IsChecking || SyncService.SedangSinkron)"
+                @onclick="TesKoneksiAsync">
+            @if (NetworkStatus.IsChecking)
+            {
+                <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+            }
+            Tes Koneksi
+        </button>
+
+        <button type="button"
+                class="btn btn-outline-secondary"
+                disabled="@SyncService.SedangSinkron"
+                @onclick="() => tampilPengaturanApi = true">
+            Server API
+        </button>
+
+        @if (JumlahSynced > 0)
+        {
+            <button type="button"
+                    class="btn btn-outline-secondary"
+                    disabled="@(SyncService.SedangSinkron || sedangBersihkan)"
+                    @onclick="BersihkanSyncedAsync">
+                Bersihkan Tersinkron (@JumlahSynced)
+            </button>
+        }
+    </div>
+</section>
+
+<div class="stat-grid mb-3">
+    <div class="stat-card">
+        <span class="stat-ikon stat-ikon-amber" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9"></circle>
+                <path d="M12 7v5l3 2"></path>
+            </svg>
+        </span>
+        <div>
+            <div class="stat-angka">@JumlahPending</div>
+            <div class="stat-label">Menunggu (Pending)</div>
+        </div>
+    </div>
+
+    <div class="stat-card">
+        <span class="stat-ikon stat-ikon-merah" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9"></circle>
+                <path d="M12 8v4M12 16h.01"></path>
+            </svg>
+        </span>
+        <div>
+            <div class="stat-angka">@JumlahFailed</div>
+            <div class="stat-label">Gagal (Failed)</div>
+        </div>
+    </div>
+
+    <div class="stat-card">
+        <span class="stat-ikon stat-ikon-hijau" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9"></circle>
+                <path d="m8.5 12.5 2.5 2.5 4.5-5"></path>
+            </svg>
+        </span>
+        <div>
+            <div class="stat-angka">@JumlahSynced</div>
+            <div class="stat-label">Tersinkron (Synced)</div>
+        </div>
+    </div>
+</div>
+
+@if (memuat)
+{
+    <div class="siakad-card">
+        <LoadingSpinner Pesan="Memuat antrean sinkronisasi..." />
+    </div>
+}
+else if (!string.IsNullOrWhiteSpace(pesanLokalGagal))
+{
+    <div class="siakad-card">
+        <ErrorAlert Judul="Database lokal bermasalah" Pesan="@pesanLokalGagal" CobaLagi="() => MuatAntreanAsync(tampilkanLoader: true)" />
+    </div>
+}
+else if (daftarAntrean.Count == 0)
+{
+    <div class="siakad-card">
+        <EmptyState Pesan="Belum ada antrean sinkronisasi."
+                    SubPesan="Check-in atau draft pengajuan yang gagal terkirim saat offline akan otomatis tersimpan di sini." />
+    </div>
+}
+else
+{
+    <div class="filter-chips" role="group" aria-label="Filter status antrean sinkronisasi">
+        @foreach (var opsi in OpsiFilter)
+        {
+            var jumlah = opsi.Nilai == "Semua"
+                ? daftarAntrean.Count
+                : daftarAntrean.Count(s => s.SyncStatus == opsi.Nilai);
+            <button type="button"
+                    class="filter-chip @(filterStatus == opsi.Nilai ? "aktif" : "")"
+                    aria-pressed="@(filterStatus == opsi.Nilai)"
+                    @onclick="() => filterStatus = opsi.Nilai">
+                @opsi.Label <span class="chip-count">@jumlah</span>
+            </button>
+        }
+    </div>
+
+    @if (DaftarTampil.Count == 0)
+    {
+        <div class="siakad-card">
+            <EmptyState Pesan="Tidak ada item pada status ini." SubPesan="Pilih filter status lain untuk melihat antrean." />
+        </div>
+    }
+    else
+    {
+        <div class="item-grid">
+            @foreach (var item in DaftarTampil)
+            {
+                <article class="item-card" @key="item.LocalId">
+                    <div class="item-card-header">
+                        <StatusBadge Status="@LabelTipe(item.EntityType)" Kategori="metode" />
+                        <StatusBadge Status="@item.SyncStatus" />
+                    </div>
+
+                    <h2 class="item-card-title">@item.Ringkasan</h2>
+
+                    <div class="item-card-meta">
+                        <div class="meta-row">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="12" cy="12" r="9"></circle>
+                                <path d="M12 7v5l3 2"></path>
+                            </svg>
+                            <span>Disimpan @FormatWaktu.TanggalWaktuUtc(item.CreatedAt)</span>
+                        </div>
+                        @if (item.RetryCount > 0)
+                        {
+                            <div class="meta-row">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M21 12a9 9 0 0 0-15.5-6.3L3 8"></path>
+                                    <path d="M3 3v5h5"></path>
+                                </svg>
+                                <span>Percobaan kirim: @item.RetryCount kali</span>
+                            </div>
+                        }
+                    </div>
+
+                    @if (!string.IsNullOrWhiteSpace(item.LastError))
+                    {
+                        <div class="callout-box @(item.SyncStatus == SyncStatusValue.Failed ? "callout-bahaya" : "callout-peringatan") small py-2 px-3">
+                            @item.LastError
+                        </div>
+                    }
+
+                    <div class="item-card-actions">
+                        @if (item.SyncStatus == SyncStatusValue.Failed)
+                        {
+                            <button type="button"
+                                    class="btn btn-sm btn-primary"
+                                    disabled="@SyncService.SedangSinkron"
+                                    @onclick="() => CobaUlangAsync(item)">
+                                Coba Ulang
+                            </button>
+                        }
+
+                        @if (item.EntityType == SyncEntityType.CheckIn)
+                        {
+                            <a href="mahasiswa/konsultasi/@item.EntityId" class="btn btn-sm btn-outline-primary">
+                                Detail Konsultasi
+                            </a>
+                        }
+                        else if (item.EntityType == SyncEntityType.KonsultasiDraft && item.SyncStatus != SyncStatusValue.Synced)
+                        {
+                            <a href="mahasiswa/draft" class="btn btn-sm btn-outline-primary">
+                                Lihat Draft
+                            </a>
+                        }
+
+                        <button type="button"
+                                class="btn btn-sm btn-outline-danger"
+                                disabled="@(SyncService.SedangSinkron || sedangHapus)"
+                                @onclick="() => MintaHapus(item)">
+                            Hapus
+                        </button>
+                    </div>
+                </article>
+            }
+        </div>
+    }
+}
+
+<ApiSettingsDialog @bind-Visible="tampilPengaturanApi" OnTersimpan="OnServerTersimpanAsync" />
+
+<ConfirmDialog @bind-Visible="tampilKonfirmasiHapus"
+               Judul="Hapus Item Antrean?"
+               Pesan="@PesanKonfirmasiHapus"
+               Detail="@itemAkanDihapus?.Ringkasan"
+               TeksKonfirmasi="Hapus Item"
+               Varian="DialogVarian.Bahaya"
+               Sibuk="@sedangHapus"
+               OnKonfirmasi="KonfirmasiHapusAsync" />
+
+@code {
+    private static readonly (string Nilai, string Label)[] OpsiFilter =
+    [
+        ("Semua", "Semua"),
+        (SyncStatusValue.Pending, "Pending"),
+        (SyncStatusValue.Failed, "Gagal"),
+        (SyncStatusValue.Synced, "Tersinkron")
+    ];
+
+    private List<SyncQueueItem> daftarAntrean = new();
+    private string filterStatus = "Semua";
+    private SyncSummary? ringkasanTerakhir;
+    private bool memuat = true;
+    private bool tampilPengaturanApi;
+    private bool tampilKonfirmasiHapus;
+    private bool sedangHapus;
+    private bool sedangBersihkan;
+    private SyncQueueItem? itemAkanDihapus;
+    private string? pesanLokalGagal;
+    private bool _disposed;
+    private bool _sedangMuatUlang;
+    private bool _perluMuatUlang;
+
+    private int JumlahPending => daftarAntrean.Count(s => s.SyncStatus == SyncStatusValue.Pending);
+    private int JumlahFailed => daftarAntrean.Count(s => s.SyncStatus == SyncStatusValue.Failed);
+    private int JumlahSynced => daftarAntrean.Count(s => s.SyncStatus == SyncStatusValue.Synced);
+
+    private List<SyncQueueItem> DaftarTampil =>
+        (filterStatus == "Semua"
+            ? daftarAntrean
+            : daftarAntrean.Where(s => s.SyncStatus == filterStatus)).ToList();
+
+    private string PesanKonfirmasiHapus =>
+        itemAkanDihapus?.SyncStatus == SyncStatusValue.Pending
+            ? itemAkanDihapus.EntityType == SyncEntityType.KonsultasiDraft
+                ? "Item ini belum terkirim ke server. Pengajuan dibatalkan dari antrean, sedangkan draft lokal tetap tersimpan dan dapat diedit kembali."
+                : "Data check-in ini belum terkirim ke server. Jika dihapus, catatan kehadiran offline tersebut tidak akan dikirim."
+            : "Item ini akan dihapus dari daftar riwayat antrean sinkronisasi lokal.";
+
+    protected override async Task OnInitializedAsync()
+    {
+        NetworkStatus.StatusBerubah += OnStatusBerubah;
+        Session.SesiBerubah += OnStatusBerubah;
+        SyncService.SyncBerubah += OnSyncBerubah;
+        await MuatAntreanAsync(tampilkanLoader: true);
+    }
+
+    private async Task MuatAntreanAsync(bool tampilkanLoader)
+    {
+        var mhsId = Session.ActiveMahasiswaId;
+        if (mhsId <= 0)
+        {
+            memuat = false;
+            return;
+        }
+
+        if (_sedangMuatUlang)
+        {
+            _perluMuatUlang = true;
+            return;
+        }
+
+        _sedangMuatUlang = true;
+        try
+        {
+            do
+            {
+                _perluMuatUlang = false;
+                if (tampilkanLoader)
+                {
+                    memuat = true;
+                    StateHasChanged();
+                }
+
+                daftarAntrean = await LocalDb.AmbilAntreanMahasiswaAsync(mhsId);
+                if (_disposed) return;
+
+                await SyncService.RefreshBadgeAsync(mhsId);
+                memuat = false;
+                tampilkanLoader = false;
+            } while (_perluMuatUlang && !_disposed);
+        }
+        catch (Exception ex)
+        {
+            memuat = false;
+            pesanLokalGagal = $"Gagal membaca antrean sinkronisasi lokal ({ex.Message}).";
+        }
+        finally
+        {
+            _sedangMuatUlang = false;
+        }
+    }
+
+    private async Task SinkronkanSekarangAsync()
+    {
+        if (SyncService.SedangSinkron || Session.ActiveMahasiswaId <= 0) return;
+
+        var summary = await SyncService.SinkronkanAsync(Session.ActiveMahasiswaId);
+        if (_disposed) return;
+
+        ringkasanTerakhir = summary;
+        await MuatAntreanAsync(tampilkanLoader: false);
+        TampilkanToastRingkasan(summary);
+    }
+
+    private async Task CobaUlangAsync(SyncQueueItem item)
+    {
+        if (SyncService.SedangSinkron || Session.ActiveMahasiswaId <= 0) return;
+
+        var summary = await SyncService.CobaUlangItemAsync(item.LocalId, Session.ActiveMahasiswaId);
+        if (_disposed) return;
+
+        ringkasanTerakhir = summary;
+        await MuatAntreanAsync(tampilkanLoader: false);
+        TampilkanToastRingkasan(summary);
+    }
+
+    private async Task TesKoneksiAsync()
+    {
+        var hasil = await NetworkStatus.CekKoneksiAsync();
+        if (_disposed) return;
+
+        if (hasil.Berhasil)
+            Toast.Sukses(hasil.Data ?? "Server API dapat dijangkau.");
+        else
+            Toast.Gagal(hasil.Pesan ?? "Server API belum dapat dijangkau.");
+    }
+
+    private async Task BersihkanSyncedAsync()
+    {
+        if (sedangBersihkan || SyncService.SedangSinkron || Session.ActiveMahasiswaId <= 0) return;
+
+        sedangBersihkan = true;
+        try
+        {
+            var jumlah = await SyncService.BersihkanSyncedAsync(Session.ActiveMahasiswaId);
+            if (_disposed) return;
+
+            await MuatAntreanAsync(tampilkanLoader: false);
+            if (jumlah > 0)
+                Toast.Sukses($"{jumlah} item tersinkron dibersihkan.");
+        }
+        finally
+        {
+            sedangBersihkan = false;
+        }
+    }
+
+    private void MintaHapus(SyncQueueItem item)
+    {
+        if (SyncService.SedangSinkron || sedangHapus) return;
+        itemAkanDihapus = item;
+        tampilKonfirmasiHapus = true;
+    }
+
+    private async Task KonfirmasiHapusAsync()
+    {
+        if (itemAkanDihapus is null || sedangHapus) return;
+
+        sedangHapus = true;
+        try
+        {
+            await SyncService.HapusItemAsync(itemAkanDihapus.LocalId, Session.ActiveMahasiswaId);
+            if (_disposed) return;
+
+            tampilKonfirmasiHapus = false;
+            itemAkanDihapus = null;
+            await MuatAntreanAsync(tampilkanLoader: false);
+            Toast.Sukses("Item antrean berhasil dihapus.");
+        }
+        finally
+        {
+            sedangHapus = false;
+        }
+    }
+
+    private async Task OnServerTersimpanAsync()
+    {
+        Toast.Sukses("Pengaturan server API diperbarui.");
+        await TesKoneksiAsync();
+    }
+
+    private void TampilkanToastRingkasan(SyncSummary s)
+    {
+        if (s.Gagal == 0 && s.MasihPending == 0 && (s.Berhasil > 0 || s.CacheDiperbarui))
+            Toast.Sukses(s.Pesan);
+        else if (s.Berhasil == 0 && s.Gagal > 0)
+            Toast.Gagal(s.Pesan);
+        else
+            Toast.Peringatan(s.Pesan);
+    }
+
+    private static string KelasRingkasan(SyncSummary s)
+    {
+        if (s.Gagal == 0 && s.MasihPending == 0 && (s.Berhasil > 0 || s.CacheDiperbarui))
+            return "callout-sukses";
+        if (s.Berhasil == 0 && s.Gagal > 0)
+            return "callout-bahaya";
+        return "callout-peringatan";
+    }
+
+    private static string LabelTipe(string entityType) => entityType switch
+    {
+        SyncEntityType.CheckIn => "Check-in",
+        SyncEntityType.KonsultasiDraft => "Draft Pengajuan",
+        _ => entityType
+    };
+
+    private void OnStatusBerubah() => _ = InvokeAsync(StateHasChanged);
+
+    private void OnSyncBerubah() => _ = InvokeAsync(async () =>
+    {
+        if (_disposed) return;
+        await MuatAntreanAsync(tampilkanLoader: false);
+        StateHasChanged();
+    });
+
+    public void Dispose()
+    {
+        _disposed = true;
+        NetworkStatus.StatusBerubah -= OnStatusBerubah;
+        Session.SesiBerubah -= OnStatusBerubah;
+        SyncService.SyncBerubah -= OnSyncBerubah;
+    }
+}

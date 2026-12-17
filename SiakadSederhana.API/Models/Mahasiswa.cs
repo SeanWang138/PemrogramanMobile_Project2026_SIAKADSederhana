@@ -22,5 +22,7 @@ namespace SiakadSederhana.API.Models
         public int DosenId { get; set; }
 
         public Dosen? DosenWali { get; set; }
+
+        public ICollection<Konsultasi> DaftarKonsultasi { get; set; } = new List<Konsultasi>();
     }
 }

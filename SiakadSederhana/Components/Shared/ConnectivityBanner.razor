@@ -1,0 +1,48 @@
+@implements IDisposable
+@inject NetworkStatusService NetworkStatus
+
+@if (!NetworkStatus.IsOnline)
+{
+    <div class="connectivity-banner" role="status" aria-live="polite">
+        <div class="connectivity-banner-isi">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M2 2 22 22"></path>
+                <path d="M8.5 16.5a5 5 0 0 1 7 0"></path>
+                <path d="M5 13a10 10 0 0 1 5.2-2.6M15.6 10.6A10 10 0 0 1 19 13"></path>
+                <path d="M12 20h.01"></path>
+            </svg>
+            <span>
+                <strong>Mode Offline.</strong>
+                @if (!NetworkStatus.IsDeviceConnected)
+                {
+                    <text> Perangkat tidak terhubung ke jaringan.</text>
+                }
+                else
+                {
+                    <text> Server API sedang tidak dapat dijangkau.</text>
+                }
+            </span>
+        </div>
+        <button type="button"
+                class="btn btn-sm btn-outline-danger"
+                @onclick="CobaSambungkanAsync"
+                disabled="@NetworkStatus.IsChecking">
+            @if (NetworkStatus.IsChecking)
+            {
+                <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+            }
+            Coba Sambungkan
+        </button>
+    </div>
+}
+
+@code {
+    protected override void OnInitialized() => NetworkStatus.StatusBerubah += OnStatusBerubah;
+
+    private async Task CobaSambungkanAsync() => await NetworkStatus.CekKoneksiAsync();
+
+    private void OnStatusBerubah() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => NetworkStatus.StatusBerubah -= OnStatusBerubah;
+}

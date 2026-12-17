@@ -1,0 +1,56 @@
+@using System.Globalization
+
+<div class="ring-item">
+    <progress class="visually-hidden"
+              value="@NilaiAman.ToString("0.#", CultureInfo.InvariantCulture)"
+              max="100"
+              aria-label="@Label"
+              aria-valuetext="@(ValueText ?? TeksTengah)"></progress>
+
+    <div class="progress-ring-wrapper" aria-hidden="true">
+        <svg class="progress-ring-svg @KelasWarna" viewBox="0 0 80 80">
+            <circle class="ring-track" cx="40" cy="40" r="32" />
+            @if (NilaiAman > 0)
+            {
+                <circle class="ring-fill"
+                        cx="40"
+                        cy="40"
+                        r="32"
+                        stroke-dasharray="@Keliling.ToString("0.##", CultureInfo.InvariantCulture)"
+                        stroke-dashoffset="@Offset.ToString("0.##", CultureInfo.InvariantCulture)" />
+            }
+        </svg>
+        <span class="progress-ring-content">@TeksTengah</span>
+    </div>
+
+    <span class="ring-label">@Label</span>
+    @if (!string.IsNullOrWhiteSpace(SubLabel))
+    {
+        <span class="ring-sublabel">@SubLabel</span>
+    }
+</div>
+
+@code {
+    private const double Keliling = 2.0 * Math.PI * 32.0;
+
+    [Parameter, EditorRequired] public double Persen { get; set; }
+    [Parameter, EditorRequired] public string TeksTengah { get; set; } = "0%";
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+    [Parameter] public string? SubLabel { get; set; }
+    [Parameter] public string? ValueText { get; set; }
+    /// <summary>Pilihan: "primary" (default), "navy", "sukses", "amber", "bahaya", "selesai".</summary>
+    [Parameter] public string Warna { get; set; } = "primary";
+
+    private double NilaiAman => Math.Clamp(Persen, 0, 100);
+    private double Offset => Keliling * (1.0 - (NilaiAman / 100.0));
+
+    private string KelasWarna => Warna switch
+    {
+        "navy" => "ring-navy",
+        "sukses" => "ring-sukses",
+        "amber" => "ring-amber",
+        "bahaya" => "ring-bahaya",
+        "selesai" => "ring-selesai",
+        _ => "ring-primary"
+    };
+}

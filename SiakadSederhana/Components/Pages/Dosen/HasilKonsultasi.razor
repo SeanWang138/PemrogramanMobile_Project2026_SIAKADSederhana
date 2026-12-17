@@ -1,0 +1,150 @@
+@page "/dosen/permohonan/{Id:int}/hasil"
+@inject UserSessionService Session
+@inject KonsultasiService KonsultasiService
+@inject ToastService Toast
+@inject NavigationManager Navigasi
+
+<PageTitle>Hasil Konsultasi | SiAkademik</PageTitle>
+
+<a href="dosen/permohonan/@Id" class="back-link">&larr; Kembali ke Detail Permohonan</a>
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Catatan &amp; Hasil Konsultasi</h1>
+        <p class="page-subtitle">Tambahkan ringkasan hasil sesi lalu tandai konsultasi sebagai Selesai</p>
+    </div>
+</div>
+
+<div class="siakad-card form-isi">
+    @if (memuat)
+    {
+        <LoadingSpinner Pesan="Memuat detail konsultasi..." />
+    }
+    else if (!string.IsNullOrWhiteSpace(pesanGagal) || data is null)
+    {
+        <ErrorAlert Pesan="@(pesanGagal ?? "Data konsultasi tidak ditemukan.")" CobaLagi="MuatDataAsync" />
+    }
+    else if (data.StatusKonsultasi != "Disetujui")
+    {
+        <div class="callout-box callout-info mb-3">
+            Hanya konsultasi berstatus <strong>Disetujui</strong> yang dapat diselesaikan. Status saat ini: <strong>@data.StatusKonsultasi</strong>.
+        </div>
+        <a href="dosen/permohonan/@Id" class="btn btn-primary">Kembali ke Detail</a>
+    }
+    else
+    {
+        <div class="callout-box callout-info mb-3">
+            <strong>@data.NamaMahasiswa</strong> (NIM @data.Nim)<br />
+            <span class="small">@data.Topik &mdash; @FormatWaktu.TanggalPendek(data.Tanggal), @FormatWaktu.RentangJam(data.JamMulai, data.JamSelesai)</span>
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(pesanSimpanGagal))
+        {
+            <div class="mb-3">
+                <ErrorAlert Judul="Gagal menyelesaikan konsultasi" Pesan="@pesanSimpanGagal" />
+            </div>
+        }
+
+        <EditForm Model="@form" OnValidSubmit="() => tampilKonfirmasi = true">
+            <DataAnnotationsValidator />
+
+            <div class="mb-3">
+                <label for="catatanDosen" class="form-label fw-semibold">Catatan Hasil Konsultasi</label>
+                <span id="hintCatatan" class="form-hint">Catat rekomendasi SKS, tindak lanjut, atau arahan bagi mahasiswa (maks. 2.000 karakter).</span>
+                <InputTextArea id="catatanDosen" class="form-control" rows="5" maxlength="2000"
+                               aria-describedby="hintCatatan"
+                               @bind-Value="form.CatatanDosen"
+                               @oninput="e => form.CatatanDosen = e.Value?.ToString()"
+                               disabled="@sedangSimpan" />
+                <div class="char-counter">@((form.CatatanDosen?.Length ?? 0))/2000</div>
+                <ValidationMessage For="@(() => form.CatatanDosen)" />
+            </div>
+
+            <div class="d-flex flex-wrap gap-2 mt-4">
+                <button type="submit" class="btn btn-primary" disabled="@sedangSimpan">
+                    Selesaikan Konsultasi
+                </button>
+                <a href="dosen/permohonan/@Id" class="btn btn-outline-secondary">Batal</a>
+            </div>
+        </EditForm>
+    }
+</div>
+
+<ConfirmDialog @bind-Visible="tampilKonfirmasi"
+               Varian="DialogVarian.Utama"
+               Judul="Selesaikan Konsultasi?"
+               Pesan="Status konsultasi akan menjadi Selesai (final) dan catatan dosen akan tampil di riwayat mahasiswa."
+               Detail="@(data?.Topik)"
+               TeksKonfirmasi="Ya, Selesaikan"
+               Sibuk="@sedangSimpan"
+               OnKonfirmasi="SelesaikanAsync" />
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private Konsultasi? data;
+    private SelesaikanFormModel form = new();
+    private bool memuat = true;
+    private bool sedangSimpan;
+    private bool tampilKonfirmasi;
+    private string? pesanGagal;
+    private string? pesanSimpanGagal;
+    private int? _idTerakhir;
+
+    protected override Task OnParametersSetAsync()
+    {
+        if (_idTerakhir == Id) return Task.CompletedTask;
+        _idTerakhir = Id;
+        data = null;
+        form = new SelesaikanFormModel();
+        pesanSimpanGagal = null;
+        tampilKonfirmasi = false;
+        return MuatDataAsync();
+    }
+
+    private async Task MuatDataAsync()
+    {
+        memuat = true;
+        pesanGagal = null;
+        StateHasChanged();
+
+        var hasil = await KonsultasiService.GetByIdAsync(Id);
+        memuat = false;
+
+        if (!hasil.Berhasil || hasil.Data is null)
+        {
+            pesanGagal = hasil.Pesan ?? "Gagal memuat data konsultasi.";
+            return;
+        }
+
+        if (hasil.Data.DosenId != Session.ActiveDosenId)
+        {
+            pesanGagal = "Anda tidak memiliki izin mengakses konsultasi milik dosen lain.";
+            return;
+        }
+
+        data = hasil.Data;
+        form.CatatanDosen = data.CatatanDosen;
+    }
+
+    private async Task SelesaikanAsync()
+    {
+        if (data is null || sedangSimpan) return;
+        sedangSimpan = true;
+        pesanSimpanGagal = null;
+
+        var hasil = await KonsultasiService.SelesaikanAsync(data.KonsultasiId, form.CatatanDosen);
+        sedangSimpan = false;
+        tampilKonfirmasi = false;
+
+        if (hasil.Berhasil)
+        {
+            Toast.Sukses("Konsultasi ditandai Selesai dan catatan tersimpan.");
+            Navigasi.NavigateTo($"dosen/permohonan/{Id}", replace: true);
+        }
+        else
+        {
+            pesanSimpanGagal = hasil.Pesan ?? "Gagal menyelesaikan konsultasi.";
+        }
+    }
+}

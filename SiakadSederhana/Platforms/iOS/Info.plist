@@ -28,5 +28,7 @@
     </array>
     <key>XSAppIconAssets</key>
     <string>Assets.xcassets/appicon.appiconset</string>
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>SiAkademik memerlukan akses lokasi saat Anda menekan tombol check-in konsultasi tatap muka.</string>
 </dict>
 </plist>

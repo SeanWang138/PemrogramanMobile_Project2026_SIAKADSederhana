@@ -1,0 +1,29 @@
+@inject UserSessionService Session
+
+<div class="cache-banner" role="status" aria-live="polite">
+    <div class="cache-banner-isi">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"></circle>
+            <path d="M12 8v4l2.5 1.5"></path>
+        </svg>
+        <span>
+            Menampilkan data cache terakhir &mdash; mungkin bukan data terbaru.
+            @if (Session.LastSyncAtUtc.HasValue)
+            {
+                <text> (@Session.FormatWaktuSinkronisasi())</text>
+            }
+        </span>
+    </div>
+    @if (OnSegarkan.HasDelegate)
+    {
+        <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="OnSegarkan" disabled="@Sibuk">
+            Segarkan
+        </button>
+    }
+</div>
+
+@code {
+    [Parameter] public EventCallback OnSegarkan { get; set; }
+    [Parameter] public bool Sibuk { get; set; }
+}

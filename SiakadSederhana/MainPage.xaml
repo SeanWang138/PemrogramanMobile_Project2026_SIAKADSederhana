@@ -1,9 +1,10 @@
 ﻿<?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             xmlns:local="clr-namespace:SiakadSederhana"
              xmlns:components="clr-namespace:SiakadSederhana.Components"
-             x:Class="SiakadSederhana.MainPage">
+             x:Class="SiakadSederhana.MainPage"
+             BackgroundColor="#112D4E"
+             SafeAreaEdges="All">
 
     <BlazorWebView x:Name="blazorWebView" HostPage="wwwroot/index.html">
         <BlazorWebView.RootComponents>

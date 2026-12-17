@@ -3,7 +3,7 @@
 @inject ToastService Toast
 @inject NavigationManager Navigasi
 
-<PageTitle>Daftar Mahasiswa</PageTitle>
+<PageTitle>Daftar Mahasiswa | SiAkademik</PageTitle>
 
 <div class="page-header">
     <div>
@@ -90,30 +90,32 @@
                     <tbody>
                         @foreach (var m in DataTampil)
                         {
-                            <tr>
+                            <tr @key="m.MahasiswaId">
                                 <td data-label="NIM"><strong>@m.Nim</strong></td>
                                 <td data-label="Nama">@m.NamaMahasiswa</td>
                                 <td data-label="Email">@m.Email</td>
                                 <td data-label="Angkatan">@m.Angkatan</td>
                                 <td data-label="Dosen Wali"><span class="badge-wali">@m.NamaDosenWali</span></td>
-                                <td data-label="Aksi" class="text-end text-nowrap">
-                                    <a href="mahasiswa/edit/@m.MahasiswaId" class="btn btn-sm btn-outline-primary me-1">
-                                        <svg class="ikon-kecil" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
-                                             aria-hidden="true">
-                                            <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"></path>
-                                        </svg>
-                                        Ubah
-                                    </a>
-                                    <button type="button" class="btn btn-sm btn-outline-danger"
-                                            @onclick="() => MintaHapus(m)">
-                                        <svg class="ikon-kecil" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
-                                             aria-hidden="true">
-                                            <path d="M4 7h16M10 7V5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v2M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M10 11v6M14 11v6"></path>
-                                        </svg>
-                                        Hapus
-                                    </button>
+                                <td data-label="Aksi" class="text-end">
+                                    <div class="aksi-grup">
+                                        <a href="mahasiswa/edit/@m.MahasiswaId" class="btn btn-sm btn-outline-primary">
+                                            <svg class="ikon-kecil" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                                 stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
+                                                 aria-hidden="true">
+                                                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"></path>
+                                            </svg>
+                                            Ubah
+                                        </a>
+                                        <button type="button" class="btn btn-sm btn-outline-danger"
+                                                @onclick="() => MintaHapus(m)">
+                                            <svg class="ikon-kecil" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                                 stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
+                                                 aria-hidden="true">
+                                                <path d="M4 7h16M10 7V5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v2M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M10 11v6M14 11v6"></path>
+                                            </svg>
+                                            Hapus
+                                        </button>
+                                    </div>
                                 </td>
                             </tr>
                         }
@@ -148,7 +150,7 @@
 
 <ConfirmDialog @bind-Visible="dialogHapus"
                Judul="Hapus Data Mahasiswa"
-               Pesan="Data mahasiswa ini akan dihapus permanen. Batal?"
+               Pesan="Data mahasiswa ini akan dihapus permanen. Lanjutkan?"
                Detail="@(mhsHapus is null ? null : $"{mhsHapus.Nim} - {mhsHapus.NamaMahasiswa}")"
                OnKonfirmasi="KonfirmasiHapus"
                Sibuk="sedangHapus" />
@@ -279,7 +281,7 @@
 
     private async Task KonfirmasiHapus()
     {
-        if (mhsHapus is null) return;
+        if (mhsHapus is null || sedangHapus) return;
 
         sedangHapus = true;
         StateHasChanged();

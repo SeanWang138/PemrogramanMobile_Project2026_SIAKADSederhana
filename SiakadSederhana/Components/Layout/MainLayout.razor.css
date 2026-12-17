@@ -1,77 +1,482 @@
-.page {
+.app-shell {
     position: relative;
+    display: flex;
+    flex-direction: column;
+    min-block-size: 100vh;
+    min-block-size: 100dvh;
+    background-color: var(--siakad-bg);
+}
+
+.app-main-column {
+    flex: 1;
+    min-inline-size: 0;
     display: flex;
     flex-direction: column;
 }
 
-main {
+.app-main {
     flex: 1;
+    min-inline-size: 0;
+    overflow-x: clip;
 }
 
-.sidebar {
-    background-image: linear-gradient(180deg, #1E40AF 0%, #14275C 100%);
+.page-transition {
+    will-change: transform, opacity;
 }
 
-.top-row {
-    background-color: #f7f7f7;
-    border-bottom: 1px solid #d6d5d5;
-    justify-content: flex-end;
-    height: 3.5rem;
+.page-slide-next {
+    animation: siakadSlideFromRight 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.page-slide-prev {
+    animation: siakadSlideFromLeft 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes siakadSlideFromRight {
+    from {
+        opacity: 0;
+        transform: translate3d(18px, 0, 0);
+    }
+    to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+    }
+}
+
+@keyframes siakadSlideFromLeft {
+    from {
+        opacity: 0;
+        transform: translate3d(-18px, 0, 0);
+    }
+    to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .page-slide-next,
+    .page-slide-prev {
+        animation: none;
+    }
+}
+
+/* ---------- Mobile topbar (<= 640px) ---------- */
+
+.app-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 1020;
     display: flex;
     align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    min-block-size: 3.6rem;
+    padding: 0.5rem max(0.9rem, env(safe-area-inset-right, 0px)) 0.55rem max(0.9rem, env(safe-area-inset-left, 0px));
+    background-color: var(--siakad-navy);
+    color: var(--siakad-bg);
+    border-radius: 0 0 1.1rem 1.1rem;
+    box-shadow: 0 4px 16px rgba(17, 45, 78, 0.14);
 }
 
-    .top-row ::deep a, .top-row ::deep .btn-link {
-        white-space: nowrap;
-        margin-left: 1.5rem;
+.topbar-left,
+.topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-inline-size: 0;
+}
+
+.topbar-left {
+    flex-shrink: 0;
+}
+
+.topbar-mobile-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--siakad-bg);
+    text-decoration: none;
+    font-weight: 700;
+    font-size: 1.02rem;
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+.topbar-brand-mark {
+    width: 1.95rem;
+    height: 1.95rem;
+    border-radius: 0.6rem;
+}
+
+    .topbar-brand-mark ::deep svg {
+        width: 1.32rem;
+        height: 1.32rem;
+        display: block;
+    }
+
+.topbar-mobile-only {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.topbar-status-pill,
+.topbar-sync-info,
+.topbar-desktop-only {
+    display: none;
+}
+
+.topbar-user-btn {
+    background-color: rgba(249, 247, 247, 0.14);
+    border: 1px solid rgba(219, 226, 239, 0.3);
+    color: var(--siakad-bg);
+    border-radius: 999px;
+    padding: 0.25rem 0.68rem;
+    font-size: 0.78rem;
+    font-weight: 600;
+    white-space: nowrap;
+    min-inline-size: 0;
+    max-inline-size: 8.5rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sidebar-brand,
+.sidebar-footer {
+    display: none;
+}
+
+/* ---------- Desktop dual-tone sidebar & airy topbar (>= 641px) ---------- */
+
+@media (min-width: 641px) {
+    .app-shell {
+        flex-direction: row;
+        align-items: flex-start;
+    }
+
+    .app-sidebar {
+        width: 214px;
+        flex-shrink: 0;
+        height: 100vh;
+        height: 100dvh;
+        position: sticky;
+        top: 0;
+        margin: 0;
+        border-radius: 0 1.45rem 1.45rem 0;
+        background-color: var(--siakad-navy);
+        color: var(--siakad-bg);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        transition: width 210ms cubic-bezier(0.22, 1, 0.36, 1), background-color 200ms ease;
+    }
+
+        .app-sidebar.dilipat {
+            width: 64px;
+            background-color: var(--siakad-primary);
+            border-radius: 0 1.3rem 1.3rem 0;
+        }
+
+    .sidebar-brand {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        padding: 1.35rem 0.85rem 0.75rem 1.1rem;
+    }
+
+    .app-sidebar.dilipat .sidebar-brand {
+        justify-content: center;
+        padding: 1.25rem 0.5rem 0.65rem;
+    }
+
+    .sidebar-brand-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.55rem;
         text-decoration: none;
+        color: #FFFFFF;
+        min-inline-size: 0;
     }
 
-    .top-row ::deep a:hover, .top-row ::deep .btn-link:hover {
-        text-decoration: underline;
+    .sidebar-brand-ikon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 2.05rem;
+        height: 2.05rem;
+        border-radius: 0.65rem;
+        background-color: #F9F7F7;
+        color: var(--siakad-navy);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+        flex-shrink: 0;
     }
 
-    .top-row ::deep a:first-child {
+        .sidebar-brand-ikon ::deep svg {
+            width: 1.45rem;
+            height: 1.45rem;
+            display: block;
+        }
+
+    .sidebar-brand-text {
+        display: flex;
+        flex-direction: column;
+        line-height: 1.15;
+        min-inline-size: 0;
+    }
+
+        .sidebar-brand-text strong {
+            font-size: 1.04rem;
+            font-weight: 700;
+            letter-spacing: -0.01em;
+            white-space: nowrap;
+        }
+
+        .sidebar-brand-text small {
+            font-size: 0.69rem;
+            color: var(--siakad-surface-tint);
+            opacity: 0.88;
+            white-space: nowrap;
+        }
+
+    .sidebar-toggle-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 2rem;
+        height: 2rem;
+        min-block-size: 2rem;
+        border: 1px solid rgba(249, 247, 247, 0.22);
+        border-radius: 0.65rem;
+        background-color: rgba(249, 247, 247, 0.1);
+        color: #FFFFFF;
+        flex-shrink: 0;
+        transition: background-color 140ms ease, border-color 140ms ease;
+    }
+
+        .sidebar-toggle-btn svg {
+            width: 1rem;
+            height: 1rem;
+        }
+
+    .sidebar-footer {
+        display: flex;
+        flex-direction: column;
+        gap: 0.2rem;
+        margin-top: auto;
+        padding: 0.75rem 0.9rem 1.25rem;
+    }
+
+    .app-sidebar.dilipat .sidebar-footer {
+        align-items: center;
+        padding: 0.75rem 0.4rem 1.25rem;
+    }
+
+    .sidebar-footer-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.6rem;
+        width: 100%;
+        padding: 0.55rem 0.75rem;
+        border: none;
+        border-radius: 0.7rem;
+        background: transparent;
+        color: rgba(249, 247, 247, 0.88);
+        font-size: 0.85rem;
+        font-weight: 500;
+        text-align: left;
+        white-space: nowrap;
+        transition: background-color 140ms ease, color 140ms ease;
+    }
+
+        .sidebar-footer-btn svg {
+            width: 1.05rem;
+            height: 1.05rem;
+            flex-shrink: 0;
+        }
+
+    .app-sidebar.dilipat .sidebar-footer-btn {
+        justify-content: center;
+        width: 2.65rem;
+        height: 2.65rem;
+        padding: 0;
+    }
+
+    .app-sidebar.dilipat .sidebar-footer-label {
+        display: none;
+    }
+
+    .app-topbar {
+        background-color: rgba(249, 247, 247, 0.9);
+        backdrop-filter: blur(8px);
+        color: var(--siakad-text);
+        border-radius: 0;
+        box-shadow: none;
+        padding: 0.9rem 1.25rem 0.45rem;
+    }
+
+    .topbar-left {
+        flex-shrink: 1;
+    }
+
+    .topbar-right {
+        flex-shrink: 0;
+        gap: 0.55rem;
+    }
+
+    .topbar-mobile-brand,
+    .topbar-mobile-only,
+    .topbar-user-btn {
+        display: none;
+    }
+
+    .topbar-status-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.65rem;
+        padding: 0.32rem 0.85rem 0.32rem 0.4rem;
+        border-radius: 999px;
+        background-color: var(--siakad-surface);
+        border: 1px solid rgba(219, 226, 239, 0.9);
+        box-shadow: 0 2px 10px rgba(17, 45, 78, 0.04);
+    }
+
+    .topbar-sync-info {
+        display: none;
+        font-size: 0.8rem;
+        color: var(--siakad-muted);
+        white-space: nowrap;
+    }
+
+    .topbar-desktop-only {
+        display: inline-flex;
+        align-items: center;
+    }
+
+    .topbar-icon-btn {
+        position: relative;
+        justify-content: center;
+        width: 2.35rem;
+        height: 2.35rem;
+        border-radius: 999px;
+        border: 1px solid rgba(219, 226, 239, 0.9);
+        background-color: var(--siakad-surface);
+        color: var(--siakad-navy);
+        text-decoration: none;
+        box-shadow: 0 2px 10px rgba(17, 45, 78, 0.04);
+        transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+    }
+
+        .topbar-icon-btn svg {
+            width: 1.05rem;
+            height: 1.05rem;
+        }
+
+    .topbar-dot {
+        position: absolute;
+        top: 0.35rem;
+        right: 0.38rem;
+        width: 0.5rem;
+        height: 0.5rem;
+        border-radius: 50%;
+        background-color: var(--siakad-danger);
+        border: 1.5px solid var(--siakad-surface);
+    }
+
+    .topbar-profile-btn {
+        gap: 0.55rem;
+        padding: 0.25rem 0.7rem 0.25rem 0.3rem;
+        border-radius: 999px;
+        border: 1px solid rgba(219, 226, 239, 0.9);
+        background-color: var(--siakad-surface);
+        color: var(--siakad-navy);
+        box-shadow: 0 2px 10px rgba(17, 45, 78, 0.04);
+        max-inline-size: 16rem;
+        transition: border-color 140ms ease, box-shadow 140ms ease;
+    }
+
+    .topbar-profile-meta {
+        display: flex;
+        flex-direction: column;
+        text-align: left;
+        line-height: 1.15;
+        min-inline-size: 0;
+    }
+
+    .topbar-profile-name {
+        font-size: 0.84rem;
+        font-weight: 700;
+        color: var(--siakad-navy);
+        white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
     }
 
-@media (max-width: 640.98px) {
-    .top-row {
-        justify-content: space-between;
+    .topbar-profile-role {
+        font-size: 0.69rem;
+        color: var(--siakad-muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 
-    .top-row ::deep a, .top-row ::deep .btn-link {
-        margin-left: 0;
+    .topbar-chevron {
+        width: 0.9rem;
+        height: 0.9rem;
+        color: var(--siakad-muted);
+        flex-shrink: 0;
     }
 }
 
-@media (min-width: 641px) {
-    .page {
-        flex-direction: row;
+@media (min-width: 900px) {
+    .app-sidebar {
+        width: 232px;
     }
 
-    .sidebar {
-        width: 250px;
-        height: 100vh;
-        position: sticky;
-        top: 0;
+        .app-sidebar.dilipat {
+            width: 64px;
+        }
+
+    .sidebar-brand {
+        padding: 1.55rem 0.95rem 0.85rem 1.2rem;
     }
 
-    .top-row {
-        position: sticky;
-        top: 0;
-        z-index: 1;
+    .sidebar-brand-text strong {
+        font-size: 1.1rem;
     }
 
-    .top-row.auth ::deep a:first-child {
-        flex: 1;
-        text-align: right;
-        width: 0;
+    .sidebar-footer {
+        padding: 0.85rem 1rem 1.35rem;
     }
 
-    .top-row, article {
-        padding-left: 2rem !important;
-        padding-right: 1.5rem !important;
+    .app-topbar {
+        padding: 1.05rem 1.85rem 0.55rem;
+    }
+
+    .topbar-sync-info {
+        display: inline;
+    }
+}
+
+@media (min-width: 641px) and (hover: hover) and (pointer: fine) {
+    .sidebar-toggle-btn:hover {
+        background-color: rgba(249, 247, 247, 0.22);
+        border-color: rgba(249, 247, 247, 0.45);
+    }
+
+    .sidebar-footer-btn:hover {
+        background-color: rgba(249, 247, 247, 0.14);
+        color: #FFFFFF;
+    }
+
+    .topbar-icon-btn:hover {
+        border-color: var(--siakad-primary);
+        color: var(--siakad-primary);
+    }
+
+    .topbar-profile-btn:hover {
+        border-color: var(--siakad-primary);
+        box-shadow: 0 4px 14px rgba(17, 45, 78, 0.08);
     }
 }

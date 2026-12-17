@@ -1,0 +1,32 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject AppNavigationService AppNav
+@inject NavigationManager Navigasi
+
+@Body
+<ToastHost />
+
+@code {
+    protected override void OnInitialized()
+    {
+        AppNav.CatatRute(Navigasi.ToBaseRelativePath(Navigasi.Uri));
+        Navigasi.LocationChanged += OnLocationChanged;
+        AppNav.NavigasiDiminta += OnNavigasiDiminta;
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        AppNav.CatatRute(Navigasi.ToBaseRelativePath(e.Location));
+    }
+
+    private void OnNavigasiDiminta(string tujuan)
+    {
+        _ = InvokeAsync(() => Navigasi.NavigateTo(tujuan));
+    }
+
+    public void Dispose()
+    {
+        Navigasi.LocationChanged -= OnLocationChanged;
+        AppNav.NavigasiDiminta -= OnNavigasiDiminta;
+    }
+}

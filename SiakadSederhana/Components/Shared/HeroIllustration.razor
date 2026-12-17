@@ -1,0 +1,186 @@
+<div class="hero-ilustrasi" aria-hidden="true">
+    @if (Peran == "dosen")
+    {
+        <svg viewBox="0 0 260 170" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+                <linearGradient id="dsn-bg" x1="30" y1="20" x2="230" y2="150" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#DBE2EF" stop-opacity="0.75" />
+                    <stop offset="100%" stop-color="#DBE2EF" stop-opacity="0.2" />
+                </linearGradient>
+                <linearGradient id="dsn-blue" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#5A8AC4" />
+                    <stop offset="100%" stop-color="#3F72AF" />
+                </linearGradient>
+                <linearGradient id="dsn-navy" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#1E436E" />
+                    <stop offset="100%" stop-color="#112D4E" />
+                </linearGradient>
+            </defs>
+            <ellipse cx="134" cy="96" rx="98" ry="62" fill="url(#dsn-bg)" />
+            <ellipse cx="134" cy="148" rx="92" ry="7" fill="#DBE2EF" />
+            <!-- Kartu jadwal melayang kiri -->
+            <g transform="translate(24 30) rotate(-6)">
+                <rect width="58" height="44" rx="10" fill="#FFFFFF" stroke="#DBE2EF" stroke-width="2" />
+                <rect x="8" y="8" width="42" height="8" rx="4" fill="#3F72AF" />
+                <rect x="8" y="21" width="26" height="5" rx="2.5" fill="#DBE2EF" />
+                <rect x="8" y="30" width="36" height="5" rx="2.5" fill="#DBE2EF" />
+                <circle cx="44" cy="24" r="6" fill="#DCFCE7" />
+                <path d="M41.3 24.1l1.8 1.8 3.6-3.6" stroke="#15803D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+            </g>
+            <!-- Lencana centang kanan atas -->
+            <g transform="translate(192 26) rotate(8)">
+                <rect width="40" height="40" rx="12" fill="url(#dsn-blue)" />
+                <path d="M12 20.5l5 5 11-11" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+            </g>
+            <!-- Karakter dosen -->
+            <circle cx="132" cy="58" r="20" fill="#F2C6A0" />
+            <path d="M112 55c0-13 9-22 20-22s20 9 20 22c-6-6-13-8-20-8s-14 2-20 8Z" fill="#112D4E" />
+            <!-- Kacamata & senyum -->
+            <rect x="119" y="54" width="10" height="7" rx="3.5" fill="#FFFFFF" fill-opacity="0.7" stroke="#112D4E" stroke-width="2" />
+            <rect x="135" y="54" width="10" height="7" rx="3.5" fill="#FFFFFF" fill-opacity="0.7" stroke="#112D4E" stroke-width="2" />
+            <path d="M129 57.5h6" stroke="#112D4E" stroke-width="2" />
+            <path d="M127 67c2.8 2.8 7.2 2.8 10 0" stroke="#112D4E" stroke-width="2" stroke-linecap="round" />
+            <!-- Badan blazer -->
+            <path d="M98 118c2-22 14-36 34-36s32 14 34 36H98Z" fill="url(#dsn-navy)" />
+            <path d="M124 82l8 16 8-16h-16Z" fill="#F9F7F7" />
+            <path d="M132 90l-3 10 3 5 3-5-3-10Z" fill="#3F72AF" />
+            <!-- Tablet -->
+            <rect x="148" y="88" width="42" height="32" rx="6" fill="url(#dsn-blue)" stroke="#112D4E" stroke-width="2" />
+            <rect x="154" y="94" width="30" height="20" rx="3" fill="#F9F7F7" />
+            <rect x="158" y="99" width="14" height="3.5" rx="1.7" fill="#3F72AF" />
+            <rect x="158" y="106" width="22" height="3" rx="1.5" fill="#DBE2EF" />
+            <!-- Tumpukan buku kiri -->
+            <rect x="52" y="109" width="40" height="10" rx="3" fill="#3F72AF" />
+            <rect x="56" y="100" width="36" height="9" rx="3" fill="#112D4E" />
+            <!-- Meja -->
+            <rect x="40" y="118" width="184" height="10" rx="5" fill="url(#dsn-blue)" />
+            <rect x="58" y="128" width="7" height="20" rx="3.5" fill="#112D4E" />
+            <rect x="199" y="128" width="7" height="20" rx="3.5" fill="#112D4E" />
+            <!-- Tanaman kecil -->
+            <rect x="196" y="104" width="18" height="14" rx="4" fill="#112D4E" />
+            <path d="M205 104c-2-9-9-11-11-10 0 5 5 9 11 10Z" fill="#15803D" />
+            <path d="M205 104c2-11 9-14 12-12-1 6-6 11-12 12Z" fill="#22A06B" />
+        </svg>
+    }
+    else if (Peran == "petugas")
+    {
+        <svg viewBox="0 0 260 170" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+                <linearGradient id="ptg-bg" x1="26" y1="18" x2="230" y2="152" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#DBE2EF" stop-opacity="0.78" />
+                    <stop offset="100%" stop-color="#DBE2EF" stop-opacity="0.18" />
+                </linearGradient>
+                <linearGradient id="ptg-blue" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#5A8AC4" />
+                    <stop offset="100%" stop-color="#3F72AF" />
+                </linearGradient>
+            </defs>
+            <ellipse cx="132" cy="94" rx="98" ry="62" fill="url(#ptg-bg)" />
+            <ellipse cx="132" cy="148" rx="90" ry="7" fill="#DBE2EF" />
+            <!-- Panel papan grafik utama -->
+            <rect x="64" y="28" width="136" height="92" rx="16" fill="#FFFFFF" stroke="#DBE2EF" stroke-width="2.5" />
+            <rect x="80" y="42" width="46" height="7" rx="3.5" fill="#112D4E" />
+            <rect x="80" y="54" width="28" height="5" rx="2.5" fill="#B8C7E0" />
+            <!-- Batang grafik -->
+            <rect x="82" y="84" width="14" height="24" rx="7" fill="#DBE2EF" />
+            <rect x="82" y="92" width="14" height="16" rx="7" fill="#F59E0B" />
+            <rect x="104" y="72" width="14" height="36" rx="7" fill="url(#ptg-blue)" />
+            <rect x="126" y="60" width="14" height="48" rx="7" fill="#112D4E" />
+            <rect x="148" y="68" width="14" height="40" rx="7" fill="url(#ptg-blue)" />
+            <rect x="170" y="78" width="14" height="30" rx="7" fill="#15803D" />
+            <!-- Lencana logo SiAkademik kiri -->
+            <g transform="translate(24 58) rotate(-8)">
+                <rect width="50" height="50" rx="14" fill="#112D4E" />
+                <polygon fill="#F9F7F7" points="25,13.99 34.03,19.20 25,24.42 15.97,19.20" />
+                <path fill="#DBE2EF" d="M 11.28 24.98 A 13.3 13.3 0 0 1 23.11 28.06 L 23.11 35.41 A 13.3 13.3 0 0 0 11.28 32.33 Z" />
+                <path fill="#DBE2EF" d="M 38.72 24.98 A 13.3 13.3 0 0 0 26.89 28.06 L 26.89 35.41 A 13.3 13.3 0 0 1 38.72 32.33 Z" />
+            </g>
+            <!-- Kartu user kanan bawah -->
+            <g transform="translate(178 88) rotate(5)">
+                <rect width="58" height="40" rx="11" fill="url(#ptg-blue)" />
+                <circle cx="17" cy="20" r="8" fill="#F9F7F7" />
+                <rect x="30" y="14" width="20" height="4.5" rx="2.2" fill="#FFFFFF" />
+                <rect x="30" y="22" width="14" height="4" rx="2" fill="#DBE2EF" />
+            </g>
+            <!-- Titik dekorasi kecil -->
+            <circle cx="52" cy="36" r="5" fill="#3F72AF" fill-opacity="0.45" />
+            <circle cx="216" cy="44" r="6" fill="#F59E0B" fill-opacity="0.7" />
+            <circle cx="224" cy="64" r="3.5" fill="#112D4E" fill-opacity="0.35" />
+            <!-- Garis alas meja -->
+            <rect x="46" y="128" width="170" height="8" rx="4" fill="#112D4E" fill-opacity="0.16" />
+        </svg>
+    }
+    else
+    {
+        <svg viewBox="0 0 260 170" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+                <linearGradient id="mhs-bg" x1="28" y1="20" x2="232" y2="152" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#DBE2EF" stop-opacity="0.8" />
+                    <stop offset="100%" stop-color="#DBE2EF" stop-opacity="0.2" />
+                </linearGradient>
+                <linearGradient id="mhs-blue" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#5B8CC7" />
+                    <stop offset="100%" stop-color="#3F72AF" />
+                </linearGradient>
+                <linearGradient id="mhs-navy" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#1E436E" />
+                    <stop offset="100%" stop-color="#112D4E" />
+                </linearGradient>
+            </defs>
+            <ellipse cx="134" cy="96" rx="98" ry="62" fill="url(#mhs-bg)" />
+            <ellipse cx="134" cy="148" rx="92" ry="7" fill="#DBE2EF" />
+            <!-- Tangan kanan melambai ceria -->
+            <path d="M162 96c14-10 22-24 24-38" stroke="#F2C6A0" stroke-width="11" stroke-linecap="round" />
+            <circle cx="187" cy="54" r="7" fill="#F2C6A0" />
+            <path d="M184 48l-3-8M188 47v-9M192 49l4-7" stroke="#F2C6A0" stroke-width="3.6" stroke-linecap="round" />
+            <!-- Kepala mahasiswa -->
+            <circle cx="134" cy="58" r="20" fill="#F2C6A0" />
+            <path d="M113 56c0-14 9-23 21-23s21 9 21 23c-7-5-13-7-21-7s-14 2-21 7Z" fill="#112D4E" />
+            <!-- Topi wisuda mini playful -->
+            <path d="M118 39l16-8 16 8-16 8-16-8Z" fill="#3F72AF" />
+            <path d="M150 39v9" stroke="#F59E0B" stroke-width="2" stroke-linecap="round" />
+            <circle cx="150" cy="49" r="2.2" fill="#F59E0B" />
+            <!-- Mata & senyum -->
+            <circle cx="127" cy="59" r="2.4" fill="#112D4E" />
+            <circle cx="141" cy="59" r="2.4" fill="#112D4E" />
+            <path d="M128 67c3 3.2 9 3.2 12 0" stroke="#112D4E" stroke-width="2.2" stroke-linecap="round" />
+            <!-- Badan sweater -->
+            <path d="M102 118c2-21 14-35 32-35s30 14 32 35h-64Z" fill="url(#mhs-blue)" />
+            <rect x="122" y="83" width="24" height="6" rx="3" fill="#DBE2EF" />
+            <!-- Monitor kiri -->
+            <rect x="46" y="64" width="54" height="38" rx="8" fill="url(#mhs-navy)" />
+            <rect x="52" y="70" width="42" height="26" rx="4" fill="#F9F7F7" />
+            <rect x="57" y="76" width="18" height="4" rx="2" fill="#3F72AF" />
+            <rect x="57" y="83" width="28" height="3" rx="1.5" fill="#DBE2EF" />
+            <rect x="57" y="89" width="20" height="3" rx="1.5" fill="#DBE2EF" />
+            <rect x="69" y="102" width="8" height="16" rx="2" fill="#112D4E" />
+            <!-- Laptop kanan -->
+            <rect x="158" y="84" width="44" height="30" rx="6" fill="url(#mhs-navy)" />
+            <rect x="163" y="89" width="34" height="20" rx="3" fill="#DBE2EF" />
+            <circle cx="180" cy="99" r="4.5" fill="#3F72AF" />
+            <rect x="150" y="113" width="58" height="5" rx="2.5" fill="#112D4E" />
+            <!-- Pin lokasi melayang kanan atas -->
+            <g transform="translate(204 34) rotate(10)">
+                <rect width="34" height="34" rx="10" fill="#FFFFFF" stroke="#DBE2EF" stroke-width="2" />
+                <path d="M17 25s-6-5.2-6-9.8a6 6 0 1 1 12 0c0 4.6-6 9.8-6 9.8Z" fill="#3F72AF" />
+                <circle cx="17" cy="15.2" r="2.2" fill="#FFFFFF" />
+            </g>
+            <!-- Meja -->
+            <rect x="34" y="118" width="194" height="10" rx="5" fill="url(#mhs-blue)" />
+            <rect x="54" y="128" width="7" height="20" rx="3.5" fill="#112D4E" />
+            <rect x="202" y="128" width="7" height="20" rx="3.5" fill="#112D4E" />
+            <!-- Tanaman kecil -->
+            <rect x="24" y="105" width="16" height="13" rx="4" fill="#112D4E" />
+            <path d="M32 105c-2-9-8-10-10-9 1 5 5 8 10 9Z" fill="#15803D" />
+            <path d="M32 105c2-11 8-13 11-11-1 6-6 10-11 11Z" fill="#22A06B" />
+            <!-- Titik ceria -->
+            <circle cx="96" cy="42" r="4.5" fill="#3F72AF" fill-opacity="0.45" />
+            <circle cx="170" cy="34" r="3.5" fill="#F59E0B" fill-opacity="0.8" />
+        </svg>
+    }
+</div>
+
+@code {
+    /// <summary>Pilihan: "mahasiswa" (default), "dosen", atau "petugas".</summary>
+    [Parameter] public string Peran { get; set; } = "mahasiswa";
+}

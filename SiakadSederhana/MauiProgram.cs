@@ -1,5 +1,4 @@
 ﻿using Microsoft.Extensions.Logging;
-using Microsoft.Maui.Devices;
 using SiakadSederhana.Services;
 
 namespace SiakadSederhana
@@ -23,28 +22,25 @@ namespace SiakadSederhana
             builder.Logging.AddDebug();
 #endif
 
-            // Base address Web API:
-            // - Windows/iOS/Mac  : localhost
-            // - Emulator Android : 10.0.2.2 (alias host PC, tanpa adb reverse)
-            // - HP Android fisik : 127.0.0.1 lewat "adb reverse tcp:5103 tcp:5103"
-            //   (127.0.0.1, bukan localhost, agar bebas ambigu resolusi IPv6 ::1
-            //    yang tidak dibuka oleh adb reverse)
-#if ANDROID
-            var apiBaseAddress = DeviceInfo.DeviceType == DeviceType.Virtual
-                ? "http://10.0.2.2:5103"
-                : "http://127.0.0.1:5103";
-#else
-            var apiBaseAddress = "http://localhost:5103";
-#endif
+            // BaseAddress sengaja tidak di-set; ApiService membangun Uri penuh per request
+            // dari IApiBaseUrlProvider agar override URL di Preferences langsung berlaku.
             builder.Services.AddSingleton(_ => new HttpClient
             {
-                BaseAddress = new Uri(apiBaseAddress),
-                Timeout = TimeSpan.FromSeconds(15)
+                Timeout = TimeSpan.FromSeconds(10)
             });
 
+            builder.Services.AddSingleton<IApiBaseUrlProvider, ApiBaseUrlProvider>();
+            builder.Services.AddSingleton<UserSessionService>();
+            builder.Services.AddSingleton<NetworkStatusService>();
+            builder.Services.AddSingleton<AppNavigationService>();
+            builder.Services.AddSingleton<ToastService>();
+            builder.Services.AddSingleton<LocalDatabaseService>();
             builder.Services.AddSingleton<DosenService>();
             builder.Services.AddSingleton<MahasiswaService>();
-            builder.Services.AddSingleton<ToastService>();
+            builder.Services.AddSingleton<JadwalService>();
+            builder.Services.AddSingleton<KonsultasiService>();
+            builder.Services.AddSingleton<LocationService>();
+            builder.Services.AddSingleton<SyncService>();
 
             return builder.Build();
         }

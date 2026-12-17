@@ -21,7 +21,7 @@ namespace SiakadSederhana.API.Controllers
                 )).ToListAsync();
         }
 
-        [HttpGet("{id}")]
+        [HttpGet("{id:int}")]
         public async Task<ActionResult<MahasiswaDto>> GetById(int id)
         {
             var m = await context.Mahasiswa.Include(x => x.DosenWali).FirstOrDefaultAsync(x => x.MahasiswaId == id);
@@ -55,7 +55,7 @@ namespace SiakadSederhana.API.Controllers
             return CreatedAtAction(nameof(GetById), new { id = mhs.MahasiswaId }, result);
         }
 
-        [HttpPut("{id}")]
+        [HttpPut("{id:int}")]
         public async Task<IActionResult> Update(int id, CreateMahasiswaDto dto)
         {
             var m = await context.Mahasiswa.FindAsync(id);
@@ -68,6 +68,12 @@ namespace SiakadSederhana.API.Controllers
             if (!await context.Dosen.AnyAsync(d => d.DosenId == dto.DosenId))
                 return BadRequest(new { message = "Dosen wali dengan ID tersebut tidak ditemukan. Silakan pilih dosen yang tersedia." });
 
+            if (m.DosenId != dto.DosenId &&
+                await context.Konsultasi.AnyAsync(k => k.MahasiswaId == id && KonsultasiStatus.Berjalan.Contains(k.StatusKonsultasi)))
+            {
+                return Conflict(new { message = "Dosen wali tidak dapat diubah karena mahasiswa masih memiliki konsultasi aktif." });
+            }
+
             m.Nim = nim;
             m.NamaMahasiswa = dto.NamaMahasiswa.Trim();
             m.Email = dto.Email.Trim();
@@ -77,11 +83,14 @@ namespace SiakadSederhana.API.Controllers
             return NoContent();
         }
 
-        [HttpDelete("{id}")]
+        [HttpDelete("{id:int}")]
         public async Task<IActionResult> Delete(int id)
         {
             var m = await context.Mahasiswa.FindAsync(id);
             if (m == null) return NotFound(new { message = "Mahasiswa tidak ditemukan." });
+
+            if (await context.Konsultasi.AnyAsync(k => k.MahasiswaId == id))
+                return Conflict(new { message = "Mahasiswa tidak dapat dihapus karena masih memiliki riwayat konsultasi." });
 
             context.Mahasiswa.Remove(m);
             await context.SaveChangesAsync();

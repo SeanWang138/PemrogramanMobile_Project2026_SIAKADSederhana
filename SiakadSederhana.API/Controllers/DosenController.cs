@@ -18,7 +18,7 @@ namespace SiakadSederhana.API.Controllers
                 .ToListAsync();
         }
 
-        [HttpGet("{id}")]
+        [HttpGet("{id:int}")]
         public async Task<ActionResult<DosenDto>> GetById(int id)
         {
             var d = await context.Dosen.FindAsync(id);
@@ -47,7 +47,7 @@ namespace SiakadSederhana.API.Controllers
             return CreatedAtAction(nameof(GetById), new { id = dosen.DosenId }, result);
         }
 
-        [HttpPut("{id}")]
+        [HttpPut("{id:int}")]
         public async Task<IActionResult> Update(int id, CreateDosenDto dto)
         {
             var d = await context.Dosen.FindAsync(id);
@@ -65,14 +65,17 @@ namespace SiakadSederhana.API.Controllers
             return NoContent();
         }
 
-        [HttpDelete("{id}")]
+        [HttpDelete("{id:int}")]
         public async Task<IActionResult> Delete(int id)
         {
-            var d = await context.Dosen.Include(x => x.DaftarMahasiswa).FirstOrDefaultAsync(x => x.DosenId == id);
+            var d = await context.Dosen.FindAsync(id);
             if (d == null) return NotFound(new { message = "Dosen tidak ditemukan." });
 
-            if (d.DaftarMahasiswa.Any())
+            if (await context.Mahasiswa.AnyAsync(m => m.DosenId == id))
                 return Conflict(new { message = "Dosen tidak dapat dihapus karena masih menjadi dosen wali dari mahasiswa." });
+
+            if (await context.JadwalKonsultasi.AnyAsync(j => j.DosenId == id))
+                return Conflict(new { message = "Dosen tidak dapat dihapus karena masih memiliki jadwal konsultasi." });
 
             context.Dosen.Remove(d);
             await context.SaveChangesAsync();

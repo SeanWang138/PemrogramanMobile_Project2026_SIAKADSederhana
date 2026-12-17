@@ -1,0 +1,373 @@
+@page "/mahasiswa/konsultasi/{Id:int}"
+@implements IDisposable
+@inject UserSessionService Session
+@inject NetworkStatusService NetworkStatus
+@inject KonsultasiService KonsultasiService
+@inject LocalDatabaseService LocalDb
+@inject ToastService Toast
+
+<PageTitle>Detail Konsultasi | SiAkademik</PageTitle>
+
+<a href="mahasiswa/konsultasi" class="back-link">&larr; Kembali ke Konsultasi Saya</a>
+
+@if (dariCache && !memuat)
+{
+    <CacheNoticeBanner OnSegarkan="MuatDataAsync" Sibuk="@memuat" />
+}
+
+@if (memuat)
+{
+    <h1 class="visually-hidden">Detail Konsultasi</h1>
+    <div class="siakad-card">
+        <LoadingSpinner Pesan="Memuat detail konsultasi..." />
+    </div>
+}
+else if (!string.IsNullOrWhiteSpace(pesanGagal) || data is null)
+{
+    <h1 class="visually-hidden">Detail Konsultasi</h1>
+    <div class="siakad-card">
+        <ErrorAlert Pesan="@(pesanGagal ?? "Data konsultasi tidak ditemukan.")" CobaLagi="MuatDataAsync" />
+    </div>
+}
+else
+{
+    <div class="page-header">
+        <div>
+            <h1 class="page-title">@data.Topik</h1>
+            <p class="page-subtitle">Dosen Wali: @data.NamaDosen</p>
+        </div>
+        <StatusBadge Status="@data.StatusKonsultasi" />
+    </div>
+
+    <div class="siakad-card mb-3">
+        <dl class="detail-list">
+            <div>
+                <dt>Jadwal</dt>
+                <dd>@FormatWaktu.Tanggal(data.Tanggal)</dd>
+            </div>
+            <div>
+                <dt>Waktu</dt>
+                <dd>@FormatWaktu.RentangJam(data.JamMulai, data.JamSelesai)</dd>
+            </div>
+            <div>
+                <dt>Metode</dt>
+                <dd><StatusBadge Status="@data.Metode" Kategori="metode" /></dd>
+            </div>
+            <div>
+                <dt>Lokasi / Tautan</dt>
+                <dd>
+                    @if (FormatWaktu.AdalahTautanHttp(data.Lokasi))
+                    {
+                        <a href="@data.Lokasi.Trim()" target="_blank" rel="noopener noreferrer">@data.Lokasi.Trim()</a>
+                    }
+                    else
+                    {
+                        @data.Lokasi
+                    }
+                </dd>
+            </div>
+            <div>
+                <dt>Diajukan Pada</dt>
+                <dd>@FormatWaktu.TanggalWaktuUtc(data.TanggalPengajuan)</dd>
+            </div>
+            @if (!string.IsNullOrWhiteSpace(data.KeteranganJadwal))
+            {
+                <div>
+                    <dt>Catatan Slot</dt>
+                    <dd>@data.KeteranganJadwal</dd>
+                </div>
+            }
+        </dl>
+
+        <hr class="my-3" />
+
+        @if (!sedangUbah)
+        {
+            <h2 class="widget-judul mb-1">Deskripsi Permasalahan</h2>
+            <p class="mb-0" style="white-space: pre-wrap;">@data.Deskripsi</p>
+        }
+        else
+        {
+            <EditForm Model="@formUbah" OnValidSubmit="SimpanUbahAsync">
+                <DataAnnotationsValidator />
+                <div class="mb-3">
+                    <label for="editTopik" class="form-label fw-semibold">Topik Konsultasi <span class="wajib">*</span></label>
+                    <InputText id="editTopik" class="form-control" maxlength="150"
+                               @bind-Value="formUbah.Topik"
+                               @oninput="e => formUbah.Topik = e.Value?.ToString() ?? string.Empty"
+                               disabled="@sedangProses" />
+                    <div class="char-counter">@formUbah.Topik.Length/150</div>
+                    <ValidationMessage For="@(() => formUbah.Topik)" />
+                </div>
+                <div class="mb-3">
+                    <label for="editDeskripsi" class="form-label fw-semibold">Deskripsi Permasalahan <span class="wajib">*</span></label>
+                    <InputTextArea id="editDeskripsi" class="form-control" rows="4" maxlength="1000"
+                                   @bind-Value="formUbah.Deskripsi"
+                                   @oninput="e => formUbah.Deskripsi = e.Value?.ToString() ?? string.Empty"
+                                   disabled="@sedangProses" />
+                    <div class="char-counter">@formUbah.Deskripsi.Length/1000</div>
+                    <ValidationMessage For="@(() => formUbah.Deskripsi)" />
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="submit" class="btn btn-primary btn-sm" disabled="@sedangProses">
+                        @if (sedangProses)
+                        {
+                            <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                        }
+                        Simpan Perubahan
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@sedangProses" @onclick="() => sedangUbah = false">
+                        Batal
+                    </button>
+                </div>
+            </EditForm>
+        }
+    </div>
+
+    @if (data.WaktuCheckIn.HasValue)
+    {
+        <div class="callout-box callout-info mb-3">
+            <strong>Check-in Tercatat</strong>
+            <div class="small mt-1">
+                Waktu: @FormatWaktu.TanggalWaktuOffset(data.WaktuCheckIn.Value)<br />
+                Koordinat: @FormatWaktu.Koordinat(data.LatitudeCheckIn, data.LongitudeCheckIn)
+                @if (data.AkurasiLokasi.HasValue)
+                {
+                    <text> (akurasi &plusmn;@data.AkurasiLokasi.Value.ToString("0.#") m)</text>
+                }
+            </div>
+        </div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(data.AlasanPenolakan))
+    {
+        <div class="callout-box callout-bahaya mb-3">
+            <strong>Alasan Penolakan dari Dosen</strong>
+            <p class="mb-0 mt-1" style="white-space: pre-wrap;">@data.AlasanPenolakan</p>
+        </div>
+    }
+
+    @if (data.StatusKonsultasi == "Selesai")
+    {
+        <div class="callout-box callout-selesai mb-3">
+            <strong>Catatan Hasil Konsultasi Dosen</strong>
+            <p class="mb-0 mt-1" style="white-space: pre-wrap;">
+                @(string.IsNullOrWhiteSpace(data.CatatanDosen) ? "Tidak ada catatan tambahan." : data.CatatanDosen)
+            </p>
+        </div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(pesanAksiGagal))
+    {
+        <div class="mb-3">
+            <ErrorAlert Judul="Aksi gagal" Pesan="@pesanAksiGagal" />
+        </div>
+    }
+
+    @if (data.StatusKonsultasi == "Diajukan")
+    {
+        <div class="siakad-card d-flex flex-wrap gap-2">
+            @if (!sedangUbah)
+            {
+                <button type="button" class="btn btn-outline-primary"
+                        disabled="@(sedangProses || !NetworkStatus.IsOnline)"
+                        @onclick="MulaiUbah">
+                    Ubah Topik &amp; Deskripsi
+                </button>
+            }
+            <button type="button" class="btn btn-outline-danger"
+                    disabled="@(sedangProses || !NetworkStatus.IsOnline)"
+                    @onclick="() => tampilBatal = true">
+                Batalkan Permohonan
+            </button>
+        </div>
+    }
+    else if (data.StatusKonsultasi == "Disetujui")
+    {
+        var bisaBatal = data.BisaDibatalkan && !adaCheckInPending;
+        var adaAksi = adaCheckInPending || data.BisaCheckIn || bisaBatal;
+        @if (adaAksi)
+        {
+            <div class="siakad-card d-flex flex-wrap gap-2">
+                @if (adaCheckInPending)
+                {
+                    <a href="mahasiswa/sinkronisasi" class="btn btn-outline-primary">
+                        Check-in Menunggu Sinkronisasi &rarr;
+                    </a>
+                }
+                else if (data.BisaCheckIn)
+                {
+                    <a href="mahasiswa/konsultasi/@data.KonsultasiId/check-in" class="btn btn-primary">
+                        Ambil Lokasi &amp; Check-in
+                    </a>
+                }
+                @if (bisaBatal)
+                {
+                    <button type="button" class="btn btn-outline-danger"
+                            disabled="@(sedangProses || !NetworkStatus.IsOnline)"
+                            @onclick="() => tampilBatal = true">
+                        Batalkan Konsultasi
+                    </button>
+                }
+            </div>
+        }
+        else if (data.WaktuCheckIn.HasValue)
+        {
+            <div class="callout-box callout-info">
+                Check-in sudah tercatat. Menunggu dosen wali mengisi catatan dan menyelesaikan sesi konsultasi.
+            </div>
+        }
+        else
+        {
+            <div class="callout-box callout-info">
+                Sesi konsultasi telah memasuki jadwal sehingga tidak dapat dibatalkan. Menunggu dosen wali menyelesaikan sesi.
+            </div>
+        }
+    }
+    else
+    {
+        <div class="callout-box callout-info">
+            Status konsultasi ini bersifat <strong>final</strong> (@data.StatusKonsultasi).
+            @if (data.StatusKonsultasi is "Ditolak" or "Dibatalkan")
+            {
+                <a href="mahasiswa/jadwal" class="ms-1 fw-semibold">Pilih jadwal lain &rarr;</a>
+            }
+        </div>
+    }
+}
+
+<ConfirmDialog @bind-Visible="tampilBatal"
+               Varian="DialogVarian.Peringatan"
+               Judul="Batalkan Konsultasi?"
+               Pesan="Status konsultasi akan menjadi Dibatalkan dan tidak dapat dikembalikan."
+               Detail="@(data is null ? null : $"{FormatWaktu.TanggalPendek(data.Tanggal)} · {data.Topik}")"
+               TeksKonfirmasi="Ya, Batalkan"
+               Sibuk="@sedangProses"
+               OnKonfirmasi="BatalkanAsync" />
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private Konsultasi? data;
+    private UpdateTopikFormModel formUbah = new();
+    private bool memuat = true;
+    private bool dariCache;
+    private bool adaCheckInPending;
+    private bool sedangUbah;
+    private bool sedangProses;
+    private bool tampilBatal;
+    private string? pesanGagal;
+    private string? pesanAksiGagal;
+    private int? _idTerakhir;
+    private bool _disposed;
+
+    protected override void OnInitialized() => NetworkStatus.StatusBerubah += OnStatusBerubah;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_idTerakhir == Id) return;
+        _idTerakhir = Id;
+        data = null;
+        sedangUbah = false;
+        tampilBatal = false;
+        await MuatDataAsync();
+    }
+
+    private async Task MuatDataAsync()
+    {
+        memuat = true;
+        pesanGagal = null;
+        pesanAksiGagal = null;
+        StateHasChanged();
+
+        var hasil = await KonsultasiService.GetByIdAsync(Id, gunakanCache: true);
+        memuat = false;
+
+        if (!hasil.Berhasil || hasil.Data is null)
+        {
+            dariCache = false;
+            pesanGagal = hasil.Pesan ?? "Gagal memuat detail konsultasi.";
+            return;
+        }
+
+        if (hasil.Data.MahasiswaId != Session.ActiveMahasiswaId)
+        {
+            dariCache = false;
+            pesanGagal = "Anda tidak memiliki izin melihat konsultasi mahasiswa lain.";
+            return;
+        }
+
+        data = hasil.Data;
+        dariCache = hasil.DariCache;
+        adaCheckInPending = await LocalDb.CariPendingAsync(SyncEntityType.CheckIn, data.KonsultasiId) is not null;
+    }
+
+    private void MulaiUbah()
+    {
+        if (data is null) return;
+        pesanAksiGagal = null;
+        formUbah = new UpdateTopikFormModel
+        {
+            Topik = data.Topik,
+            Deskripsi = data.Deskripsi
+        };
+        sedangUbah = true;
+    }
+
+    private async Task SimpanUbahAsync()
+    {
+        if (data is null || sedangProses) return;
+        sedangProses = true;
+        pesanAksiGagal = null;
+
+        var hasil = await KonsultasiService.UbahTopikAsync(data.KonsultasiId, new UpdateTopikFormModel
+        {
+            Topik = formUbah.Topik.Trim(),
+            Deskripsi = formUbah.Deskripsi.Trim()
+        });
+        sedangProses = false;
+
+        if (hasil.Berhasil && hasil.Data is not null)
+        {
+            data = hasil.Data;
+            sedangUbah = false;
+            Toast.Sukses("Topik dan deskripsi berhasil diperbarui.");
+        }
+        else
+        {
+            pesanAksiGagal = hasil.Pesan ?? "Gagal memperbarui konsultasi.";
+        }
+    }
+
+    private async Task BatalkanAsync()
+    {
+        if (data is null || sedangProses) return;
+        sedangProses = true;
+        pesanAksiGagal = null;
+
+        var hasil = await KonsultasiService.BatalkanAsync(data.KonsultasiId);
+        sedangProses = false;
+        tampilBatal = false;
+
+        if (hasil.Berhasil && hasil.Data is not null)
+        {
+            data = hasil.Data;
+            Toast.Peringatan("Konsultasi berhasil dibatalkan.");
+        }
+        else
+        {
+            pesanAksiGagal = hasil.Pesan ?? "Gagal membatalkan konsultasi.";
+        }
+    }
+
+    private void OnStatusBerubah()
+    {
+        if (!_disposed) _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        NetworkStatus.StatusBerubah -= OnStatusBerubah;
+    }
+}

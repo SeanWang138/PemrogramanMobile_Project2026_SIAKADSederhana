@@ -1,15 +1,324 @@
 ﻿@inherits LayoutComponentBase
+@implements IDisposable
+@inject UserSessionService Session
+@inject NetworkStatusService NetworkStatus
+@inject AppNavigationService AppNav
+@inject SyncService SyncService
+@inject ToastService Toast
+@inject NavigationManager Navigasi
 
-<div class="page">
-    <div class="sidebar">
-        <NavMenu />
+<div class="app-shell">
+    @if (Session.SudahMemilihPeran)
+    {
+        <aside class="app-sidebar @(sidebarDilipat ? "dilipat" : "")">
+            <div class="sidebar-brand">
+                @if (!sidebarDilipat)
+                {
+                    <a class="sidebar-brand-link" href="@Session.GetRuteBeranda()">
+                        <span class="sidebar-brand-ikon" aria-hidden="true">
+                            <BrandLogo Variant="color" />
+                        </span>
+                        <span class="sidebar-brand-text">
+                            <strong>SiAkademik</strong>
+                            <small>Perwalian v2.0</small>
+                        </span>
+                    </a>
+                }
+
+                <button type="button"
+                        class="sidebar-toggle-btn"
+                        @onclick="ToggleSidebar"
+                        aria-label="@(sidebarDilipat ? "Tampilkan sidebar penuh" : "Sembunyikan sidebar ke samping")"
+                        aria-expanded="@(!sidebarDilipat)"
+                        title="@(sidebarDilipat ? "Buka sidebar" : "Lipat sidebar")">
+                    @if (sidebarDilipat)
+                    {
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"
+                             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="9 18 15 12 9 6"></polyline>
+                        </svg>
+                    }
+                    else
+                    {
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"
+                             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="15 18 9 12 15 6"></polyline>
+                        </svg>
+                    }
+                </button>
+            </div>
+
+            <NavMenu Dilipat="@sidebarDilipat" />
+
+            <div class="sidebar-footer">
+                <button type="button" class="sidebar-footer-btn" @onclick="BukaPengaturanApi"
+                        title="@(sidebarDilipat ? "Server API" : null)"
+                        aria-label="@(sidebarDilipat ? "Pengaturan Server API" : null)">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="3"></circle>
+                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1Z"></path>
+                    </svg>
+                    <span class="sidebar-footer-label">Server API</span>
+                </button>
+                <button type="button" class="sidebar-footer-btn" @onclick="KePilihPengguna"
+                        title="@(sidebarDilipat ? "Ganti Pengguna" : null)"
+                        aria-label="@(sidebarDilipat ? "Ganti Pengguna" : null)">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                        <polyline points="16 17 21 12 16 7"></polyline>
+                        <line x1="21" y1="12" x2="9" y2="12"></line>
+                    </svg>
+                    <span class="sidebar-footer-label">Ganti Pengguna</span>
+                </button>
+            </div>
+        </aside>
+    }
+
+    <div class="app-main-column">
+        @if (Session.SudahMemilihPeran)
+        {
+            <header class="app-topbar">
+                <div class="topbar-left">
+                    <a class="topbar-mobile-brand" href="@Session.GetRuteBeranda()">
+                        <span class="brand-mark topbar-brand-mark" aria-hidden="true">
+                            <BrandLogo Variant="color" />
+                        </span>
+                        <span>SiAkademik</span>
+                    </a>
+
+                    <div class="topbar-status-pill">
+                        <StatusBadge Status="@(NetworkStatus.IsOnline ? "Online" : "Offline")" Kategori="jaringan" />
+                        <span class="topbar-sync-info">
+                            Sinkron: <strong>@Session.FormatWaktuSinkronisasi()</strong>
+                        </span>
+                    </div>
+                </div>
+
+                <div class="topbar-right">
+                    <span class="topbar-mobile-only">
+                        <StatusBadge Status="@(NetworkStatus.IsOnline ? "Online" : "Offline")" Kategori="jaringan" />
+                    </span>
+
+                    @if (Session.ActiveUserType == PeranPengguna.Mahasiswa)
+                    {
+                        <a href="mahasiswa/sinkronisasi" class="topbar-icon-btn topbar-desktop-only"
+                           aria-label="Buka sinkronisasi@(Session.JumlahSyncPending > 0 ? $" ({Session.JumlahSyncPending} tertunda)" : "")"
+                           title="Sinkronisasi">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+                                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M21 12a9 9 0 0 0-15.5-6.3L3 8"></path>
+                                <path d="M3 3v5h5"></path>
+                                <path d="M3 12a9 9 0 0 0 15.5 6.3L21 16"></path>
+                                <path d="M16 16h5v5"></path>
+                            </svg>
+                            @if (Session.JumlahSyncPending > 0)
+                            {
+                                <span class="topbar-dot" aria-hidden="true"></span>
+                            }
+                        </a>
+                    }
+
+                    <button type="button" class="topbar-icon-btn topbar-desktop-only"
+                            @onclick="BukaPengaturanApi"
+                            aria-label="Pengaturan server API"
+                            title="Server API">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+                             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="3"></circle>
+                            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1Z"></path>
+                        </svg>
+                    </button>
+
+                    <button type="button" class="topbar-profile-btn topbar-desktop-only"
+                            @onclick="KePilihPengguna"
+                            aria-label="Ganti pengguna (@Session.ActiveUserName, @Session.LabelPeran)"
+                            title="Ganti pengguna">
+                        <span class="avatar-lingkar avatar-sm" aria-hidden="true">@FormatWaktu.Inisial(Session.ActiveUserName)</span>
+                        <span class="topbar-profile-meta">
+                            <span class="topbar-profile-name">@Session.ActiveUserName</span>
+                            <span class="topbar-profile-role">@Session.LabelPeran</span>
+                        </span>
+                        <svg class="topbar-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="6 9 12 15 18 9"></polyline>
+                        </svg>
+                    </button>
+
+                    <button type="button" class="topbar-user-btn" @onclick="KePilihPengguna"
+                            aria-label="Ganti pengguna (@Session.ActiveUserName)">
+                        @NamaSingkat
+                    </button>
+                </div>
+            </header>
+
+            <ConnectivityBanner />
+        }
+
+        <main class="app-main">
+            <article class="content">
+                @if (PerluRedirectPilih)
+                {
+                    <div class="siakad-card">
+                        <LoadingSpinner Pesan="Mengarahkan ke pemilihan pengguna..." />
+                    </div>
+                }
+                else if (PeranWajibTidakCocok is not null)
+                {
+                    <div class="siakad-card text-center py-4">
+                        <h1 class="page-title mb-2">Akses Tidak Sesuai Peran</h1>
+                        <p class="page-subtitle mb-3">
+                            Halaman ini khusus mode <strong>@PeranWajibTidakCocok</strong>, sedangkan Anda sedang masuk sebagai
+                            <strong>@Session.LabelPeran</strong>.
+                        </p>
+                        <div class="d-flex flex-wrap gap-2 justify-content-center">
+                            <a href="@Session.GetRuteBeranda()" class="btn btn-primary">Ke Beranda Saya</a>
+                            <button type="button" class="btn btn-outline-primary" @onclick="KePilihPengguna">Ganti Pengguna</button>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <div class="page-transition @kelasTransisi" @key="ruteKunci">
+                        @Body
+                    </div>
+                }
+            </article>
+        </main>
     </div>
 
-    <main>
-        <article class="content px-4">
-            @Body
-        </article>
-    </main>
-
     <ToastHost />
+    <ApiSettingsDialog @bind-Visible="tampilPengaturanApi" OnTersimpan="OnServerTersimpanAsync" />
 </div>
+
+@code {
+    private bool tampilPengaturanApi;
+    private bool sidebarDilipat;
+    private bool _disposed;
+    private string ruteRelatif = string.Empty;
+    private string ruteKunci = string.Empty;
+    private string kelasTransisi = "page-slide-next";
+    private int urutanRuteTerakhir;
+
+    private string? PeranWajib => UserSessionService.GetPeranWajibUntukRute(ruteRelatif);
+    private bool PerluRedirectPilih => PeranWajib is not null && !Session.SudahMemilihPeran;
+    private string? PeranWajibTidakCocok =>
+        PeranWajib is not null && Session.SudahMemilihPeran && Session.ActiveUserType != PeranWajib
+            ? PeranWajib
+            : null;
+
+    private string NamaSingkat
+    {
+        get
+        {
+            var nama = Session.ActiveUserName;
+            if (string.IsNullOrWhiteSpace(nama)) return Session.LabelPeran;
+            return nama.Length <= 14 ? nama : nama[..14].TrimEnd() + "…";
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        ruteRelatif = Navigasi.ToBaseRelativePath(Navigasi.Uri);
+        ruteKunci = NormalisasiRute(ruteRelatif);
+        urutanRuteTerakhir = GetUrutanRute(ruteKunci);
+        AppNav.SetPengambilBeranda(Session.GetRuteBeranda);
+        AppNav.CatatRute(ruteRelatif);
+
+        Session.SesiBerubah += OnStateBerubah;
+        NetworkStatus.StatusBerubah += OnStateBerubah;
+        Navigasi.LocationChanged += OnLocationChanged;
+        AppNav.NavigasiDiminta += OnNavigasiDiminta;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Session.ActiveUserType == PeranPengguna.Mahasiswa && Session.ActiveMahasiswaId > 0)
+            await SyncService.RefreshBadgeAsync(Session.ActiveMahasiswaId);
+
+        _ = NetworkStatus.CekKoneksiAsync();
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (PerluRedirectPilih)
+        {
+            Navigasi.NavigateTo("pilih-pengguna", replace: true);
+        }
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        if (_disposed) return;
+        ruteRelatif = Navigasi.ToBaseRelativePath(e.Location);
+        var kunciBaru = NormalisasiRute(ruteRelatif);
+        if (!string.Equals(kunciBaru, ruteKunci, StringComparison.OrdinalIgnoreCase))
+        {
+            var urutanBaru = GetUrutanRute(kunciBaru);
+            kelasTransisi = urutanBaru < urutanRuteTerakhir ? "page-slide-prev" : "page-slide-next";
+            urutanRuteTerakhir = urutanBaru;
+            ruteKunci = kunciBaru;
+        }
+        AppNav.CatatRute(ruteRelatif);
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private static string NormalisasiRute(string rute) =>
+        (rute ?? string.Empty).Split('?', '#')[0].Trim('/').ToLowerInvariant();
+
+    private static int GetUrutanRute(string rute) => rute switch
+    {
+        "" or "mahasiswa/dashboard" or "dosen/dashboard" => 10,
+        "mahasiswa/jadwal" => 20,
+        var r when r.StartsWith("mahasiswa/ajukan", StringComparison.Ordinal) => 25,
+        "mahasiswa/konsultasi" => 30,
+        var r when r.StartsWith("mahasiswa/konsultasi/", StringComparison.Ordinal) && r.EndsWith("/check-in", StringComparison.Ordinal) => 38,
+        var r when r.StartsWith("mahasiswa/konsultasi/", StringComparison.Ordinal) => 35,
+        "mahasiswa/draft" => 40,
+        "mahasiswa/sinkronisasi" => 50,
+        "dosen/jadwal" => 20,
+        var r when r.StartsWith("dosen/jadwal/", StringComparison.Ordinal) => 25,
+        "dosen/permohonan" => 30,
+        var r when r.StartsWith("dosen/permohonan/", StringComparison.Ordinal) && r.EndsWith("/hasil", StringComparison.Ordinal) => 38,
+        var r when r.StartsWith("dosen/permohonan/", StringComparison.Ordinal) => 35,
+        "dosen" => 20,
+        var r when r.StartsWith("dosen/", StringComparison.Ordinal) => 25,
+        "mahasiswa" => 30,
+        var r when r.StartsWith("mahasiswa/", StringComparison.Ordinal) => 35,
+        _ => 10
+    };
+
+    private void OnNavigasiDiminta(string tujuan)
+    {
+        if (_disposed) return;
+        _ = InvokeAsync(() => Navigasi.NavigateTo(tujuan));
+    }
+
+    private void OnStateBerubah()
+    {
+        if (_disposed) return;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private async Task OnServerTersimpanAsync()
+    {
+        Toast.Sukses("Pengaturan server API diperbarui.");
+        await NetworkStatus.CekKoneksiAsync();
+    }
+
+    private void ToggleSidebar() => sidebarDilipat = !sidebarDilipat;
+
+    private void KePilihPengguna() => Navigasi.NavigateTo("pilih-pengguna");
+
+    private void BukaPengaturanApi() => tampilPengaturanApi = true;
+
+    public void Dispose()
+    {
+        _disposed = true;
+        Session.SesiBerubah -= OnStateBerubah;
+        NetworkStatus.StatusBerubah -= OnStateBerubah;
+        Navigasi.LocationChanged -= OnLocationChanged;
+        AppNav.NavigasiDiminta -= OnNavigasiDiminta;
+    }
+}

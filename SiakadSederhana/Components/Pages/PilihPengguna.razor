@@ -1,0 +1,336 @@
+@page "/pilih-pengguna"
+@layout EmptyLayout
+@implements IDisposable
+@inject UserSessionService Session
+@inject NetworkStatusService NetworkStatus
+@inject IApiBaseUrlProvider BaseUrlProvider
+@inject MahasiswaService MahasiswaService
+@inject DosenService DosenService
+@inject SyncService SyncService
+@inject ToastService Toast
+@inject NavigationManager Navigasi
+
+<PageTitle>Pilih Pengguna | SiAkademik</PageTitle>
+
+<div class="pilih-shell">
+    <header class="pilih-hero">
+        <div class="pilih-hero-inner">
+            <div class="pilih-hero-bar">
+                <span class="pilih-brand">
+                    <span class="brand-mark" aria-hidden="true">
+                        <BrandLogo Variant="color" />
+                    </span>
+                    SiAkademik
+                </span>
+                <div class="d-flex align-items-center gap-2">
+                    <StatusBadge Status="@(NetworkStatus.IsOnline ? "Online" : "Offline")" Kategori="jaringan" />
+                    <button type="button" class="btn-ghost-light" @onclick="() => tampilPengaturanApi = true">
+                        Server API
+                    </button>
+                </div>
+            </div>
+
+            <h1 class="pilih-title">Sistem Perwalian Akademik</h1>
+            <p class="pilih-subtitle">Pilih peran untuk masuk ke mode demo. Identitas aktif akan tersimpan otomatis di perangkat.</p>
+        </div>
+    </header>
+
+    <main class="pilih-body">
+        <div class="role-grid">
+            <button type="button"
+                    class="role-card @(peranDipilih == PeranPengguna.Mahasiswa ? "aktif" : "")"
+                    aria-pressed="@(peranDipilih == PeranPengguna.Mahasiswa)"
+                    @onclick="() => PilihPeranAsync(PeranPengguna.Mahasiswa)">
+                <span class="stat-ikon stat-ikon-biru" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="8" r="3.5"></circle>
+                        <path d="M5 20c0-3.3 3.1-5.5 7-5.5s7 2.2 7 5.5"></path>
+                    </svg>
+                </span>
+                <span class="role-card-judul">Mahasiswa</span>
+                <span class="role-card-desc">Lihat jadwal dosen wali, ajukan konsultasi, check-in lokasi, draft offline, dan sinkronisasi.</span>
+            </button>
+
+            <button type="button"
+                    class="role-card @(peranDipilih == PeranPengguna.Dosen ? "aktif" : "")"
+                    aria-pressed="@(peranDipilih == PeranPengguna.Dosen)"
+                    @onclick="() => PilihPeranAsync(PeranPengguna.Dosen)">
+                <span class="stat-ikon stat-ikon-navy" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M3 9.5 12 5l9 4.5-9 4.5-9-4.5Z"></path>
+                        <path d="M6.5 11.8V16c0 1.5 2.5 2.7 5.5 2.7s5.5-1.2 5.5-2.7v-4.2"></path>
+                        <path d="M20 13.5v3.2"></path>
+                    </svg>
+                </span>
+                <span class="role-card-judul">Dosen Wali</span>
+                <span class="role-card-desc">Kelola slot jadwal konsultasi, tinjau permohonan bimbingan, setujui/tolak, dan catat hasil.</span>
+            </button>
+
+            <button type="button"
+                    class="role-card @(peranDipilih == PeranPengguna.Petugas ? "aktif" : "")"
+                    aria-pressed="@(peranDipilih == PeranPengguna.Petugas)"
+                    @onclick="() => PilihPeranAsync(PeranPengguna.Petugas)">
+                <span class="stat-ikon stat-ikon-hijau" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+                        <path d="M7 9h10M7 13h6"></path>
+                    </svg>
+                </span>
+                <span class="role-card-judul">Petugas Akademik</span>
+                <span class="role-card-desc">Kelola data master dosen, mahasiswa, dosen wali, serta pantau ringkasan statistik.</span>
+            </button>
+        </div>
+
+        @if (Session.SudahMemilihPeran)
+        {
+            <div class="text-center mt-3">
+                <a href="@Session.GetRuteBeranda()" class="btn btn-link btn-sm">
+                    Kembali ke sesi aktif (@Session.ActiveUserName)
+                </a>
+            </div>
+        }
+    </main>
+
+    @if (tampilSheetAkun && peranDipilih is PeranPengguna.Mahasiswa or PeranPengguna.Dosen)
+    {
+        var modeMahasiswa = peranDipilih == PeranPengguna.Mahasiswa;
+        <div class="akun-sheet-backdrop" role="presentation" @onclick="TutupSheetAkun">
+            <div class="akun-sheet-panel"
+                 role="dialog"
+                 aria-modal="true"
+                 aria-labelledby="judulSheetAkun"
+                 @onclick:stopPropagation="true">
+                <div class="akun-sheet-handle" aria-hidden="true"></div>
+                <div class="akun-sheet-header">
+                    <div>
+                        <h2 id="judulSheetAkun" class="widget-judul mb-0">
+                            @(modeMahasiswa ? "Pilih Akun Mahasiswa" : "Pilih Akun Dosen Wali")
+                        </h2>
+                        <p class="small text-muted mb-0 mt-1">
+                            Ketuk salah satu akun untuk masuk &middot; <code>@BaseUrlAktif</code>
+                        </p>
+                    </div>
+                    <button type="button" class="akun-sheet-close" @onclick="TutupSheetAkun" aria-label="Tutup pilihan akun">
+                        &times;
+                    </button>
+                </div>
+
+                <div class="akun-sheet-body">
+                    @if ((modeMahasiswa && dariCacheMahasiswa) || (!modeMahasiswa && dariCacheDosen))
+                    {
+                        <CacheNoticeBanner OnSegarkan="MuatDaftarAktifAsync" Sibuk="@memuat" />
+                    }
+
+                    @if (memuat)
+                    {
+                        <LoadingSpinner Pesan="@(modeMahasiswa ? "Memuat daftar mahasiswa..." : "Memuat daftar dosen...")" />
+                    }
+                    else if (!string.IsNullOrWhiteSpace(pesanGagal))
+                    {
+                        <ErrorAlert Pesan="@pesanGagal" CobaLagi="MuatDaftarAktifAsync" />
+                        <button type="button" class="btn btn-outline-primary btn-sm mt-2" @onclick="BukaPengaturanDariSheet">
+                            Ubah Pengaturan Server API
+                        </button>
+                    }
+                    else if (modeMahasiswa)
+                    {
+                        @if (daftarMahasiswa.Count == 0)
+                        {
+                            <EmptyState Pesan="Belum ada data mahasiswa." SubPesan="Tambahkan mahasiswa melalui mode Petugas Akademik terlebih dahulu." />
+                        }
+                        else
+                        {
+                            <div class="akun-list" role="list">
+                                @foreach (var m in daftarMahasiswa)
+                                {
+                                    var aktif = Session.ActiveUserType == PeranPengguna.Mahasiswa && Session.ActiveMahasiswaId == m.MahasiswaId;
+                                    <button type="button"
+                                            class="akun-item @(aktif ? "aktif" : "")"
+                                            @key="m.MahasiswaId"
+                                            @onclick="() => MasukSebagaiMahasiswa(m)">
+                                        <span class="avatar-lingkar" aria-hidden="true">@FormatWaktu.Inisial(m.NamaMahasiswa)</span>
+                                        <span class="akun-item-info">
+                                            <strong>@m.NamaMahasiswa</strong>
+                                            <span>@m.Nim &middot; Angkatan @m.Angkatan</span>
+                                            <small>Wali: @m.NamaDosenWali</small>
+                                        </span>
+                                        <span class="akun-item-panah" aria-hidden="true">&rarr;</span>
+                                    </button>
+                                }
+                            </div>
+                        }
+                    }
+                    else
+                    {
+                        @if (daftarDosen.Count == 0)
+                        {
+                            <EmptyState Pesan="Belum ada data dosen." SubPesan="Tambahkan dosen melalui mode Petugas Akademik terlebih dahulu." />
+                        }
+                        else
+                        {
+                            <div class="akun-list" role="list">
+                                @foreach (var d in daftarDosen)
+                                {
+                                    var aktif = Session.ActiveUserType == PeranPengguna.Dosen && Session.ActiveDosenId == d.DosenId;
+                                    <button type="button"
+                                            class="akun-item @(aktif ? "aktif" : "")"
+                                            @key="d.DosenId"
+                                            @onclick="() => MasukSebagaiDosen(d)">
+                                        <span class="avatar-lingkar avatar-navy" aria-hidden="true">@FormatWaktu.Inisial(d.NamaDosen)</span>
+                                        <span class="akun-item-info">
+                                            <strong>@d.NamaDosen</strong>
+                                            <span>@d.Prodi</span>
+                                            <small>NIDN @d.Nidn</small>
+                                        </span>
+                                        <span class="akun-item-panah" aria-hidden="true">&rarr;</span>
+                                    </button>
+                                }
+                            </div>
+                        }
+                    }
+                </div>
+            </div>
+        </div>
+    }
+
+    <ApiSettingsDialog @bind-Visible="tampilPengaturanApi" OnTersimpan="OnServerUrlBerubahAsync" />
+</div>
+
+@code {
+    private string peranDipilih = string.Empty;
+    private List<SiakadSederhana.Models.Mahasiswa> daftarMahasiswa = new();
+    private List<SiakadSederhana.Models.Dosen> daftarDosen = new();
+    private bool mahasiswaSudahDimuat;
+    private bool dosenSudahDimuat;
+    private bool dariCacheMahasiswa;
+    private bool dariCacheDosen;
+    private int _muatSeq;
+    private bool memuat;
+    private string? pesanGagal;
+    private bool tampilSheetAkun;
+    private bool tampilPengaturanApi;
+    private bool _disposed;
+
+    private string BaseUrlAktif => BaseUrlProvider.GetBaseUri().ToString().TrimEnd('/');
+
+    protected override void OnInitialized()
+    {
+        NetworkStatus.StatusBerubah += OnStatusBerubah;
+        _ = NetworkStatus.CekKoneksiAsync();
+    }
+
+    private async Task PilihPeranAsync(string peran)
+    {
+        pesanGagal = null;
+        peranDipilih = peran;
+
+        if (peran == PeranPengguna.Petugas)
+        {
+            tampilSheetAkun = false;
+            Session.SetPetugas();
+            Navigasi.NavigateTo("", replace: true);
+            return;
+        }
+
+        tampilSheetAkun = true;
+
+        if ((peran == PeranPengguna.Mahasiswa && !mahasiswaSudahDimuat) ||
+            (peran == PeranPengguna.Dosen && !dosenSudahDimuat))
+        {
+            await MuatDaftarAktifAsync();
+        }
+    }
+
+    private void TutupSheetAkun()
+    {
+        tampilSheetAkun = false;
+        peranDipilih = string.Empty;
+    }
+
+    private void BukaPengaturanDariSheet()
+    {
+        tampilPengaturanApi = true;
+    }
+
+    private async Task MuatDaftarAktifAsync()
+    {
+        var seq = ++_muatSeq;
+        var targetPeran = peranDipilih;
+        memuat = true;
+        pesanGagal = null;
+        StateHasChanged();
+
+        if (targetPeran == PeranPengguna.Mahasiswa)
+        {
+            var hasil = await MahasiswaService.GetSemuaAsync(gunakanCache: true);
+            if (seq != _muatSeq || _disposed) return;
+            memuat = false;
+            if (hasil.Berhasil && hasil.Data is not null)
+            {
+                daftarMahasiswa = hasil.Data.OrderBy(m => m.NamaMahasiswa).ToList();
+                mahasiswaSudahDimuat = true;
+                dariCacheMahasiswa = hasil.DariCache;
+            }
+            else
+            {
+                dariCacheMahasiswa = false;
+                pesanGagal = hasil.Pesan ?? "Gagal memuat daftar mahasiswa.";
+            }
+        }
+        else if (targetPeran == PeranPengguna.Dosen)
+        {
+            var hasil = await DosenService.GetSemuaAsync(gunakanCache: true);
+            if (seq != _muatSeq || _disposed) return;
+            memuat = false;
+            if (hasil.Berhasil && hasil.Data is not null)
+            {
+                daftarDosen = hasil.Data.OrderBy(d => d.NamaDosen).ToList();
+                dosenSudahDimuat = true;
+                dariCacheDosen = hasil.DariCache;
+            }
+            else
+            {
+                dariCacheDosen = false;
+                pesanGagal = hasil.Pesan ?? "Gagal memuat daftar dosen.";
+            }
+        }
+        else
+        {
+            memuat = false;
+        }
+    }
+
+    private void MasukSebagaiMahasiswa(SiakadSederhana.Models.Mahasiswa m)
+    {
+        tampilSheetAkun = false;
+        Session.SetMahasiswa(m.MahasiswaId, m.NamaMahasiswa, $"{m.Nim} · Angkatan {m.Angkatan}");
+        _ = SyncService.RefreshBadgeAsync(m.MahasiswaId);
+        Navigasi.NavigateTo("mahasiswa/dashboard", replace: true);
+    }
+
+    private void MasukSebagaiDosen(SiakadSederhana.Models.Dosen d)
+    {
+        tampilSheetAkun = false;
+        Session.SetDosen(d.DosenId, d.NamaDosen, d.Prodi);
+        Navigasi.NavigateTo("dosen/dashboard", replace: true);
+    }
+
+    private async Task OnServerUrlBerubahAsync()
+    {
+        mahasiswaSudahDimuat = false;
+        dosenSudahDimuat = false;
+        if (tampilSheetAkun && peranDipilih is PeranPengguna.Mahasiswa or PeranPengguna.Dosen)
+            await MuatDaftarAktifAsync();
+    }
+
+    private void OnStatusBerubah()
+    {
+        if (!_disposed) _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        NetworkStatus.StatusBerubah -= OnStatusBerubah;
+    }
+}
