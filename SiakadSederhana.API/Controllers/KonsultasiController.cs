@@ -289,6 +289,23 @@ namespace SiakadSederhana.API.Controllers
             if (konsultasi.WaktuCheckIn.HasValue)
                 return Conflict(new { message = "Konsultasi yang sudah di-check-in tidak dapat dibatalkan." });
 
+            if (konsultasi.StatusKonsultasi == KonsultasiStatus.Disetujui)
+            {
+                var jadwal = konsultasi.JadwalKonsultasi!;
+                var (hariIni, jamSekarang) = WaktuSekarangLokal();
+                var sedangBerlangsung = jadwal.Tanggal == hariIni &&
+                                        jamSekarang >= jadwal.JamMulai &&
+                                        jamSekarang < jadwal.JamSelesai;
+                var sudahBerlalu = jadwal.Tanggal < hariIni ||
+                                   (jadwal.Tanggal == hariIni && jamSekarang >= jadwal.JamSelesai);
+
+                if (sedangBerlangsung)
+                    return Conflict(new { message = "Konsultasi yang sedang berlangsung tidak dapat dibatalkan." });
+
+                if (sudahBerlalu)
+                    return Conflict(new { message = "Konsultasi yang jadwalnya sudah berlalu tidak dapat dibatalkan." });
+            }
+
             konsultasi.StatusKonsultasi = KonsultasiStatus.Dibatalkan;
             KembalikanStatusJadwal(konsultasi.JadwalKonsultasi!);
 

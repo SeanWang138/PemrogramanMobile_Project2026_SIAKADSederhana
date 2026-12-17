@@ -236,6 +236,99 @@ namespace SiakadSederhana.API.Tests
         }
 
         [Fact]
+        public async Task Batalkan_DisetujuiSedangBerlangsungAtauSudahBerlalu_Mengembalikan409()
+        {
+            var nowWib = SekarangWib();
+            var hariIni = DateOnly.FromDateTime(nowWib.DateTime);
+            // Pastikan jamSekarang WIB berada di dalam [JamMulai, JamSelesai) kapan pun test berjalan.
+            var mulaiBerlangsung = nowWib.Hour == 0 && nowWib.Minute < 10
+                ? new TimeOnly(0, 0)
+                : TimeOnly.FromDateTime(nowWib.AddMinutes(-10).DateTime);
+            var selesaiBerlangsung = nowWib.Hour == 23 && nowWib.Minute >= 30
+                ? new TimeOnly(23, 59, 59)
+                : TimeOnly.FromDateTime(nowWib.AddMinutes(30).DateTime);
+
+            int idBerlangsung, idBerlalu;
+            using (var scope = _pabrik.Services.CreateScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<SiakadDbContext>();
+                var jBerlangsung = new JadwalKonsultasi
+                {
+                    DosenId = 1,
+                    Tanggal = hariIni,
+                    JamMulai = mulaiBerlangsung,
+                    JamSelesai = selesaiBerlangsung,
+                    Metode = MetodeKonsultasi.Online,
+                    Lokasi = "https://meet.google.com/berlangsung",
+                    StatusJadwal = JadwalStatus.Dipesan
+                };
+                var jBerlalu = new JadwalKonsultasi
+                {
+                    DosenId = 1,
+                    Tanggal = hariIni.AddDays(-1),
+                    JamMulai = new TimeOnly(9, 0),
+                    JamSelesai = new TimeOnly(9, 45),
+                    Metode = MetodeKonsultasi.TatapMuka,
+                    Lokasi = "Ruang TI-201",
+                    StatusJadwal = JadwalStatus.Dipesan
+                };
+                db.JadwalKonsultasi.AddRange(jBerlangsung, jBerlalu);
+
+                var kBerlangsung = new Konsultasi
+                {
+                    JadwalKonsultasi = jBerlangsung,
+                    MahasiswaId = 1,
+                    Topik = "Sesi Sedang Jalan",
+                    Deskripsi = "Deskripsi",
+                    TanggalPengajuan = DateTime.UtcNow.AddDays(-1),
+                    StatusKonsultasi = KonsultasiStatus.Disetujui
+                };
+                var kBerlalu = new Konsultasi
+                {
+                    JadwalKonsultasi = jBerlalu,
+                    MahasiswaId = 2,
+                    Topik = "Sesi Sudah Lewat",
+                    Deskripsi = "Deskripsi",
+                    TanggalPengajuan = DateTime.UtcNow.AddDays(-2),
+                    StatusKonsultasi = KonsultasiStatus.Disetujui
+                };
+                db.Konsultasi.AddRange(kBerlangsung, kBerlalu);
+                await db.SaveChangesAsync();
+
+                idBerlangsung = kBerlangsung.KonsultasiId;
+                idBerlalu = kBerlalu.KonsultasiId;
+            }
+
+            // Baik mahasiswa maupun dosen ditolak 409 saat sesi sedang berlangsung.
+            var respMhsBerlangsung = await KirimAsync(HttpMethod.Put, $"api/konsultasi/{idBerlangsung}/batalkan", mahasiswaId: 1);
+            Assert.Equal(HttpStatusCode.Conflict, respMhsBerlangsung.StatusCode);
+            Assert.Contains("sedang berlangsung", await BacaPesan(respMhsBerlangsung), StringComparison.OrdinalIgnoreCase);
+
+            var respDosenBerlangsung = await KirimAsync(HttpMethod.Put, $"api/konsultasi/{idBerlangsung}/batalkan", dosenId: 1);
+            Assert.Equal(HttpStatusCode.Conflict, respDosenBerlangsung.StatusCode);
+
+            // Sesi yang jadwalnya sudah berlalu juga ditolak 409.
+            var respBerlalu = await KirimAsync(HttpMethod.Put, $"api/konsultasi/{idBerlalu}/batalkan", mahasiswaId: 2);
+            Assert.Equal(HttpStatusCode.Conflict, respBerlalu.StatusCode);
+            Assert.Contains("sudah berlalu", await BacaPesan(respBerlalu), StringComparison.OrdinalIgnoreCase);
+        }
+
+        [Fact]
+        public async Task Batalkan_DisetujuiBelumDimulai_BerhasilDanMembukaSlotKembali()
+        {
+            var jadwal = await BuatJadwalAsync(dosenId: 1, tambahHari: 3);
+            var k = await AjukanAsync(jadwal.JadwalKonsultasiId, mahasiswaId: 1);
+            await KirimAsync(HttpMethod.Put, $"api/konsultasi/{k.KonsultasiId}/setujui", dosenId: 1);
+
+            var batal = await KirimAsync(HttpMethod.Put, $"api/konsultasi/{k.KonsultasiId}/batalkan", dosenId: 1);
+            Assert.Equal(HttpStatusCode.OK, batal.StatusCode);
+            Assert.Equal(KonsultasiStatus.Dibatalkan, (await batal.Content.ReadFromJsonAsync<KonsultasiDto>())!.StatusKonsultasi);
+
+            var jadwalLagi = await _klien.GetFromJsonAsync<JadwalKonsultasiDto>($"api/jadwal-konsultasi/{jadwal.JadwalKonsultasiId}");
+            Assert.Equal(JadwalStatus.Tersedia, jadwalLagi!.StatusJadwal);
+        }
+
+        [Fact]
         public async Task T20_CheckIn_ValidasiKetatDanTolakCheckInKedua409()
         {
             var nowWib = SekarangWib();
