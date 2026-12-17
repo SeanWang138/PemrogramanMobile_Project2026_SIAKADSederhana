@@ -67,6 +67,12 @@
     border-radius: 0.6rem;
 }
 
+    .topbar-brand-mark ::deep svg {
+        width: 1.32rem;
+        height: 1.32rem;
+        display: block;
+    }
+
 .topbar-mobile-only {
     display: inline-flex;
     align-items: center;
@@ -164,9 +170,10 @@
         flex-shrink: 0;
     }
 
-        .sidebar-brand-ikon svg {
-            width: 1.2rem;
-            height: 1.2rem;
+        .sidebar-brand-ikon ::deep svg {
+            width: 1.45rem;
+            height: 1.45rem;
+            display: block;
         }
 
     .sidebar-brand-text {

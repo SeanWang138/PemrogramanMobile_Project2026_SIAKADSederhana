@@ -137,6 +137,12 @@ a, .btn-link {
     font-weight: 500;
 }
 
+.app-boot-logo {
+    width: 3.5rem;
+    height: 3.5rem;
+    margin-bottom: 0.75rem;
+}
+
 /* ---------- Tombol & fokus ---------- */
 
 .btn {
@@ -1368,8 +1374,9 @@ dialog.siakad-dialog {
 }
 
     .brand-mark svg {
-        width: 1.3rem;
-        height: 1.3rem;
+        width: 1.45rem;
+        height: 1.45rem;
+        display: block;
     }
 
 .pilih-title {
