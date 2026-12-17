@@ -1,0 +1,365 @@
+@page "/mahasiswa/konsultasi/{Id:int}/check-in"
+@implements IDisposable
+@inject UserSessionService Session
+@inject NetworkStatusService NetworkStatus
+@inject KonsultasiService KonsultasiService
+@inject LocationService LocationService
+@inject LocalDatabaseService LocalDb
+@inject SyncService SyncService
+@inject ToastService Toast
+
+<PageTitle>Check-in Konsultasi | SiAkademik</PageTitle>
+
+<a href="mahasiswa/konsultasi/@Id" class="back-link">&larr; Kembali ke Detail Konsultasi</a>
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Check-in Konsultasi</h1>
+        <p class="page-subtitle">Catat kehadiran tatap muka menggunakan lokasi GPS perangkat</p>
+    </div>
+</div>
+
+@if (dariCache && !memuat)
+{
+    <CacheNoticeBanner OnSegarkan="MuatDataAsync" Sibuk="@memuat" />
+}
+
+@if (memuat)
+{
+    <div class="siakad-card">
+        <LoadingSpinner Pesan="Memuat detail konsultasi..." />
+    </div>
+}
+else if (!string.IsNullOrWhiteSpace(pesanMuatGagal) || data is null)
+{
+    <div class="siakad-card">
+        <ErrorAlert Pesan="@(pesanMuatGagal ?? "Data konsultasi tidak ditemukan.")" CobaLagi="MuatDataAsync" />
+    </div>
+}
+else
+{
+    <div class="siakad-card mb-3">
+        <div class="item-card-header mb-2">
+            <div>
+                <h2 class="item-card-title">@data.Topik</h2>
+                <span class="small text-muted">Dosen Wali: @data.NamaDosen</span>
+            </div>
+            <div class="d-flex flex-wrap gap-1">
+                <StatusBadge Status="@data.Metode" Kategori="metode" />
+                <StatusBadge Status="@data.StatusKonsultasi" />
+            </div>
+        </div>
+
+        <dl class="detail-list mt-3">
+            <div>
+                <dt>Tanggal</dt>
+                <dd>@FormatWaktu.Tanggal(data.Tanggal)</dd>
+            </div>
+            <div>
+                <dt>Waktu</dt>
+                <dd>@FormatWaktu.RentangJam(data.JamMulai, data.JamSelesai)</dd>
+            </div>
+            <div>
+                <dt>Lokasi / Ruangan</dt>
+                <dd>@data.Lokasi</dd>
+            </div>
+        </dl>
+    </div>
+
+    @if (data.WaktuCheckIn.HasValue)
+    {
+        <div class="siakad-card">
+            <div class="callout-box callout-selesai mb-3">
+                <strong>Check-in Berhasil Tercatat</strong>
+                <p class="mb-0 mt-1 small">Kehadiran Anda untuk sesi konsultasi ini sudah tersimpan di server. Check-in hanya dapat dilakukan satu kali.</p>
+            </div>
+
+            <dl class="detail-list">
+                <div>
+                    <dt>Waktu Check-in</dt>
+                    <dd>@FormatWaktu.TanggalWaktuOffset(data.WaktuCheckIn.Value)</dd>
+                </div>
+                <div>
+                    <dt>Koordinat (Lat, Lng)</dt>
+                    <dd><code>@FormatWaktu.Koordinat(data.LatitudeCheckIn, data.LongitudeCheckIn)</code></dd>
+                </div>
+                <div>
+                    <dt>Akurasi</dt>
+                    <dd>@(data.AkurasiLokasi.HasValue ? $"±{data.AkurasiLokasi.Value:0.#} meter" : "Tidak dilaporkan perangkat")</dd>
+                </div>
+            </dl>
+
+            <div class="mt-3">
+                <a href="mahasiswa/konsultasi/@data.KonsultasiId" class="btn btn-primary btn-sm">Lihat Detail Konsultasi</a>
+            </div>
+        </div>
+    }
+    else if (itemPending is not null)
+    {
+        <div class="siakad-card">
+            <div class="callout-box callout-peringatan mb-3">
+                <strong>Check-in Tersimpan di Antrean Offline (Pending)</strong>
+                <p class="mb-0 mt-1 small">
+                    Koordinat dan waktu check-in Anda sudah aman tersimpan di perangkat (tidak akan hilang walau aplikasi ditutup).
+                    Buka halaman Sinkronisasi lalu tekan <strong>Sinkronkan</strong> saat koneksi ke server kembali tersedia.
+                </p>
+            </div>
+            <p class="small text-muted mb-3">
+                Disimpan pada: @FormatWaktu.TanggalWaktuUtc(itemPending.CreatedAt)
+                @if (itemPending.RetryCount > 0)
+                {
+                    <text> &middot; Percobaan: @itemPending.RetryCount</text>
+                }
+            </p>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="mahasiswa/sinkronisasi" class="btn btn-primary btn-sm">Buka Halaman Sinkronisasi</a>
+                <a href="mahasiswa/konsultasi/@data.KonsultasiId" class="btn btn-outline-primary btn-sm">Kembali ke Detail</a>
+            </div>
+        </div>
+    }
+    else if (!data.BisaCheckIn)
+    {
+        <div class="siakad-card">
+            <div class="callout-box callout-info mb-3">
+                @if (data.Metode != "TatapMuka")
+                {
+                    <text>Check-in lokasi hanya berlaku untuk konsultasi dengan metode <strong>Tatap Muka</strong>.</text>
+                }
+                else
+                {
+                    <text>Check-in hanya dapat dilakukan saat konsultasi berstatus <strong>Disetujui</strong>. Status saat ini: <strong>@data.StatusKonsultasi</strong>.</text>
+                }
+            </div>
+            <a href="mahasiswa/konsultasi/@data.KonsultasiId" class="btn btn-outline-primary btn-sm">Kembali ke Detail</a>
+        </div>
+    }
+    else
+    {
+        <div class="siakad-card">
+            <h2 class="widget-judul mb-1">Ambil Koordinat Lokasi</h2>
+            <p class="widget-sub">
+                Koordinat diambil sekali saja dari GPS perangkat saat Anda menekan tombol di bawah (tidak ada input manual).
+                Check-in berlaku pada hari konsultasi dalam rentang 30 menit sebelum hingga 60 menit sesudah jam mulai.
+            </p>
+
+            @if (tampilRationale)
+            {
+                <div class="callout-box callout-info mb-3 small">
+                    <strong>Mengapa izin lokasi diminta?</strong> SiAkademik menggunakan lokasi perangkat saat digunakan hanya untuk membuktikan kehadiran check-in konsultasi tatap muka. Lokasi tidak dilacak di latar belakang.
+                </div>
+            }
+
+            @if (errorLokasi is not null)
+            {
+                <div class="mb-3">
+                    <ErrorAlert Judul="Lokasi belum diperoleh" Pesan="@errorLokasi.Pesan" CobaLagi="AmbilLokasiDanCheckInAsync" />
+                    @if (errorLokasi.TampilkanTombolPengaturan)
+                    {
+                        <button type="button" class="btn btn-outline-primary btn-sm mt-2" @onclick="BukaPengaturan">
+                            Buka Pengaturan Aplikasi
+                        </button>
+                    }
+                </div>
+            }
+
+            @if (!string.IsNullOrWhiteSpace(pesanKirimGagal))
+            {
+                <div class="mb-3">
+                    <ErrorAlert Judul="Pengiriman check-in gagal" Pesan="@pesanKirimGagal" />
+                </div>
+            }
+
+            @if (lokasiTerakhir is { Berhasil: true })
+            {
+                <div class="callout-box callout-info mb-3">
+                    <strong>Koordinat Berhasil Diperoleh</strong>
+                    <div class="small mt-1">
+                        Koordinat: <code>@FormatWaktu.Koordinat(lokasiTerakhir.Latitude, lokasiTerakhir.Longitude)</code><br />
+                        Waktu ambil: @FormatWaktu.TanggalWaktuOffset(lokasiTerakhir.WaktuDiambil!.Value)<br />
+                        Akurasi: @(lokasiTerakhir.AkurasiMeter.HasValue ? $"±{lokasiTerakhir.AkurasiMeter.Value:0.#} meter" : "Tidak tersedia")
+                    </div>
+                </div>
+            }
+
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+                <button type="button"
+                        class="btn btn-primary"
+                        disabled="@sedangProses"
+                        @onclick="AmbilLokasiDanCheckInAsync">
+                    @if (sedangProses)
+                    {
+                        <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                        <span>@labelProses</span>
+                    }
+                    else
+                    {
+                        <svg class="ikon-kecil" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z"></path>
+                            <circle cx="12" cy="11" r="2.2"></circle>
+                        </svg>
+                        <span>Ambil Lokasi &amp; Check-in</span>
+                    }
+                </button>
+            </div>
+        </div>
+    }
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private Konsultasi? data;
+    private LocationResult? lokasiTerakhir;
+    private LocationResult? errorLokasi;
+    private SyncQueueItem? itemPending;
+    private CancellationTokenSource? _cts;
+    private bool memuat = true;
+    private bool dariCache;
+    private bool sedangProses;
+    private bool tampilRationale;
+    private bool _disposed;
+    private int? _idTerakhir;
+    private string labelProses = "Memproses...";
+    private string? pesanMuatGagal;
+    private string? pesanKirimGagal;
+
+    protected override async Task OnInitializedAsync()
+    {
+        NetworkStatus.StatusBerubah += OnStatusBerubah;
+        tampilRationale = await LocationService.PerluTampilkanAlasanIzinAsync();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_idTerakhir == Id) return;
+        _idTerakhir = Id;
+        data = null;
+        itemPending = null;
+        lokasiTerakhir = null;
+        errorLokasi = null;
+        pesanKirimGagal = null;
+        await MuatDataAsync();
+    }
+
+    private async Task MuatDataAsync()
+    {
+        memuat = true;
+        pesanMuatGagal = null;
+        StateHasChanged();
+
+        var hasil = await KonsultasiService.GetByIdAsync(Id, gunakanCache: true);
+        if (_disposed) return;
+
+        memuat = false;
+
+        if (!hasil.Berhasil || hasil.Data is null)
+        {
+            dariCache = false;
+            pesanMuatGagal = hasil.Pesan ?? "Gagal memuat data konsultasi.";
+            return;
+        }
+
+        if (hasil.Data.MahasiswaId != Session.ActiveMahasiswaId)
+        {
+            dariCache = false;
+            pesanMuatGagal = "Anda tidak memiliki izin melakukan check-in pada konsultasi mahasiswa lain.";
+            return;
+        }
+
+        data = hasil.Data;
+        dariCache = hasil.DariCache;
+        itemPending = await LocalDb.CariPendingAsync(SyncEntityType.CheckIn, data.KonsultasiId);
+    }
+
+    private async Task AmbilLokasiDanCheckInAsync()
+    {
+        if (data is null || sedangProses || !data.BisaCheckIn) return;
+
+        errorLokasi = null;
+        pesanKirimGagal = null;
+        sedangProses = true;
+        labelProses = "Mengambil lokasi GPS...";
+        StateHasChanged();
+
+        _cts?.Cancel();
+        _cts?.Dispose();
+        _cts = new CancellationTokenSource();
+
+        var hasilLokasi = await LocationService.AmbilLokasiSaatIniAsync(_cts.Token);
+        if (_disposed) return;
+
+        if (!hasilLokasi.Berhasil || !hasilLokasi.Latitude.HasValue || !hasilLokasi.Longitude.HasValue)
+        {
+            sedangProses = false;
+            errorLokasi = hasilLokasi;
+            if (hasilLokasi.PerluPenjelasanIzin)
+                tampilRationale = true;
+            Toast.Peringatan("Lokasi belum berhasil diperoleh.");
+            return;
+        }
+
+        tampilRationale = false;
+        lokasiTerakhir = hasilLokasi;
+        await KirimCheckInAsync(hasilLokasi);
+    }
+
+    private async Task KirimCheckInAsync(LocationResult lokasi)
+    {
+        if (data is null || !lokasi.Latitude.HasValue || !lokasi.Longitude.HasValue) return;
+
+        sedangProses = true;
+        pesanKirimGagal = null;
+        labelProses = "Mengirim check-in ke server...";
+        StateHasChanged();
+
+        var payload = new CheckInKonsultasiRequest
+        {
+            WaktuCheckIn = lokasi.WaktuDiambil ?? DateTimeOffset.Now,
+            Latitude = lokasi.Latitude.Value,
+            Longitude = lokasi.Longitude.Value,
+            AkurasiLokasi = lokasi.AkurasiMeter
+        };
+
+        var hasil = await KonsultasiService.CheckInAsync(data.KonsultasiId, payload);
+        if (_disposed) return;
+
+        sedangProses = false;
+
+        if (hasil.Berhasil && hasil.Data is not null)
+        {
+            data = hasil.Data;
+            lokasiTerakhir = null;
+            Toast.Sukses("Check-in berhasil dicatat.");
+        }
+        else if (hasil.StatusCode == 409)
+        {
+            pesanKirimGagal = hasil.Pesan ?? "Check-in sudah pernah dilakukan.";
+            await MuatDataAsync();
+        }
+        else if (hasil.IsNetworkError)
+        {
+            var (_, queued) = await SyncService.AntrekanCheckInAsync(Session.ActiveMahasiswaId, data, payload);
+            itemPending = queued;
+            lokasiTerakhir = null;
+            Toast.Peringatan("Offline: check-in disimpan ke antrean Pending di perangkat.");
+        }
+        else
+        {
+            pesanKirimGagal = hasil.Pesan ?? "Check-in ditolak oleh server.";
+            Toast.Gagal(pesanKirimGagal);
+        }
+    }
+
+    private void BukaPengaturan() => LocationService.BukaPengaturanAplikasi();
+
+    private void OnStatusBerubah() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        _disposed = true;
+        NetworkStatus.StatusBerubah -= OnStatusBerubah;
+        _cts?.Cancel();
+        _cts?.Dispose();
+    }
+}
