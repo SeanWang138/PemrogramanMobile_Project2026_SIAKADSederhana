@@ -1,26 +1,67 @@
-using System.Net.Http.Json;
 using SiakadSederhana.Models;
 
 namespace SiakadSederhana.Services
 {
-    /// <summary>Service akses endpoint /api/dosen melalui HttpClient.</summary>
-    public class DosenService(HttpClient http) : ApiService(http)
+    public class DosenService(
+        HttpClient http,
+        IApiBaseUrlProvider baseUrlProvider,
+        NetworkStatusService networkStatus,
+        UserSessionService session,
+        LocalDatabaseService localDb) : ApiService(http, baseUrlProvider, networkStatus, session)
     {
         private const string Url = "api/dosen";
 
-        public Task<ApiResult<List<Dosen>>> GetSemuaAsync() =>
-            DapatkanAsync<List<Dosen>>(Url);
+        public async Task<ApiResult<List<Dosen>>> GetSemuaAsync(bool gunakanCache = false)
+        {
+            var hasil = await DapatkanAsync<List<Dosen>>(Url);
+            if (hasil.Berhasil && hasil.Data is not null)
+            {
+                await localDb.SimpanDosenAsync(hasil.Data);
+                return hasil;
+            }
 
-        public Task<ApiResult<Dosen>> GetByIdAsync(int id) =>
-            DapatkanAsync<Dosen>($"{Url}/{id}");
+            if (gunakanCache && hasil.IsNetworkError)
+            {
+                var cache = await localDb.AmbilSemuaDosenAsync();
+                if (cache.Count > 0)
+                    return ApiResult<List<Dosen>>.SuksesCache(cache);
+
+                return ApiResult<List<Dosen>>.Gagal(
+                    "Data offline belum tersedia. Hubungkan ke server lalu coba lagi.", isNetworkError: true);
+            }
+
+            return hasil;
+        }
+
+        public async Task<ApiResult<Dosen>> GetByIdAsync(int id, bool gunakanCache = false)
+        {
+            var hasil = await DapatkanAsync<Dosen>($"{Url}/{id}");
+            if (hasil.Berhasil && hasil.Data is not null)
+            {
+                await localDb.SimpanSatuDosenAsync(hasil.Data);
+                return hasil;
+            }
+
+            if (gunakanCache && hasil.IsNetworkError)
+            {
+                var cache = await localDb.AmbilDosenByIdAsync(id);
+                if (cache is not null)
+                    return ApiResult<Dosen>.SuksesCache(cache);
+
+                return ApiResult<Dosen>.Gagal(
+                    "Data offline belum tersedia. Hubungkan ke server lalu coba lagi.", isNetworkError: true);
+            }
+
+            return hasil;
+        }
 
         public Task<ApiResult> TambahAsync(CreateDosenDto dto) =>
-            KirimAsync(() => Http.PostAsJsonAsync(Url, dto));
+            KirimAsync(HttpMethod.Post, Url, dto);
 
         public Task<ApiResult> UbahAsync(int id, CreateDosenDto dto) =>
-            KirimAsync(() => Http.PutAsJsonAsync($"{Url}/{id}", dto));
+            KirimAsync(HttpMethod.Put, $"{Url}/{id}", dto);
 
         public Task<ApiResult> HapusAsync(int id) =>
-            KirimAsync(() => Http.DeleteAsync($"{Url}/{id}"));
+            KirimAsync(HttpMethod.Delete, $"{Url}/{id}");
     }
 }

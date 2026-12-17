@@ -1,310 +1,344 @@
-# SiAkademik — Sistem Informasi Akademik Sederhana (SIAKAD)
+# SiAkademik v2.0 — Sistem Perwalian Akademik Mobile
 
-### Proyek UTS Pemrograman Mobile — .NET MAUI Blazor Hybrid & ASP.NET Core Web API (.NET 10)
+**Proyek Akhir Semester (UAS) Pemrograman Mobile 2026** — `.NET 10 MAUI Blazor Hybrid` & `ASP.NET Core Web API`  
+Pengembang: **Sean Alexio Satriawan (`72240691`)** · `ApplicationId`: `com.siakad72240691.siakademik`
 
-Aplikasi Sistem Informasi Akademik Sederhana berbasis arsitektur *client-server* terpisah:
-
-1. **`SiakadSederhana.API`** — Backend RESTful API: **ASP.NET Core Web API (.NET 10)** + **EF Core (SQLite)** + Swagger.
-2. **`SiakadSederhana`** — Frontend lintas platform: **.NET MAUI Blazor Hybrid (.NET 10)**, berjalan di Windows Desktop dan Android.
-3. **`SiakadSederhana.API.Tests`** — Proyek integration test (xUnit + `WebApplicationFactory`), **29 test**.
+SiAkademik v2.0 adalah kelanjutan langsung dari proyek UTS `SiakadSederhana` (mempertahankan solution, proyek, namespace, migrasi awal, dan fitur CRUD master Dosen/Mahasiswa) yang diperluas menjadi aplikasi **Perwalian Akademik Mobile** dengan **check-in Geolocation** serta **Offline Storage & Sinkronisasi**.
 
 ```text
-┌──────────────────────────┐        HTTP (REST/JSON)        ┌───────────────────────────┐
-│  SiakadSederhana (MAUI)  │  ◄──────────────────────────►  │  SiakadSederhana.API      │
-│  Blazor Hybrid + Services│     http://localhost:5103      │  Controllers + EF Core    │
-└──────────────────────────┘                                └─────────────┬─────────────┘
-                                                                          ▼
-                                                                   siakad.db (SQLite)
+┌──────────────────────────────────────────────┐
+│         SiakadSederhana (.NET 10 MAUI)       │
+│  BlazorWebView (Razor UI + Services)         │
+│  ├── MAUI Essentials: Geolocation,           │
+│  │   Permissions, Connectivity, Preferences  │
+│  └── SQLite lokal (siakad_local.db3)         │
+│      Cache baca, Draft offline, SyncQueue    │
+└──────────────────────┬───────────────────────┘
+                       │ HTTP/JSON (REST API)
+                       │ Default Port: 5103 (atau override URL)
+                       ▼
+┌──────────────────────────────────────────────┐
+│    SiakadSederhana.API (ASP.NET Core 10)     │
+│  Controllers + DTOs + EF Core + Swagger      │
+│  ├── GET /api/health                         │
+│  ├── /api/dosen, /api/mahasiswa (UTS)        │
+│  ├── /api/jadwal-konsultasi (UAS)            │
+│  └── /api/konsultasi (UAS)                   │
+└──────────────────────┬───────────────────────┘
+                       ▼
+               siakad.db (SQLite)
 ```
+
+> [!IMPORTANT]
+> Aplikasi frontend Blazor Hybrid **tidak pernah mengakses database server (`siakad.db`) secara langsung**. Seluruh data utama melalui REST API. Database SQLite lokal (`siakad_local.db3`) di perangkat hanya dipakai untuk cache baca, draft konsultasi offline, dan antrean sinkronisasi.
 
 ---
 
-## 🛠️ Prasyarat & Teknologi
+## Ringkasan Proyek
+
+| Proyek | Peran | Teknologi Utama |
+|---|---|---|
+| `SiakadSederhana.API` | Backend RESTful API (**28 endpoint**) | ASP.NET Core Web API (.NET 10), EF Core SQLite, Swagger |
+| `SiakadSederhana` | Frontend lintas platform (**21 halaman**) | .NET 10 MAUI Blazor Hybrid, Bootstrap 5, MAUI Essentials, `sqlite-net-pcl` |
+| `SiakadSederhana.API.Tests` | Integration test otomatis (**59 test**) | xUnit, `WebApplicationFactory`, SQLite *in-memory* |
+
+---
+
+## Fitur Utama
+
+### 1. Tiga Mode Pengguna (Tanpa Login/JWT)
+Halaman `/pilih-pengguna` menyimpan sesi aktif di `Preferences.Default` (`ActiveUserType`, `ActiveDosenId`, `ActiveMahasiswaId`) dengan guard rute terpusat dan tombol **Ganti Pengguna** kapan saja:
+* **Petugas Akademik (`/`):** Dashboard statistik aktual (beban dosen wali & distribusi angkatan 2020–2026) serta CRUD penuh Dosen & Mahasiswa dengan pencarian, sorting, dan pagination.
+* **Dosen (`/dosen/dashboard`):** Ringkasan permohonan & jadwal mendatang, CRUD slot jadwal konsultasi miliknya (anti-overlap), tinjau permohonan mahasiswa bimbingan, setujui/tolak (wajib alasan), batalkan sesi, dan isi catatan hasil untuk menyelesaikan konsultasi.
+* **Mahasiswa (`/mahasiswa/dashboard`):** Info dosen wali, sesi terdekat & status koneksi, pilih jadwal tersedia khusus dosen wali, ajukan konsultasi, ubah topik/deskripsi sebelum disetujui, batalkan sebelum check-in, check-in lokasi tatap muka, kelola draft offline, dan sinkronisasi antrean.
+
+### 2. Geolocation & Check-in Tatap Muka
+* Tombol **Ambil Lokasi & Check-in** hanya muncul untuk konsultasi berstatus `Disetujui`, metode `TatapMuka`, dan belum pernah check-in.
+* Koordinat diambil **on-demand** melalui `Geolocation.Default.GetLocationAsync` dan `Permissions.LocationWhenInUse` yang dibungkus `MainThread.InvokeOnMainThreadAsync` — **tanpa** input manual, **tanpa** koordinat statis, dan **tanpa** `ACCESS_BACKGROUND_LOCATION`.
+* Penanganan lengkap untuk izin ditolak (termasuk penjelasan rationale & tombol *Buka Pengaturan Aplikasi*), GPS nonaktif, perangkat tidak mendukung, dan timeout.
+* Backend memvalidasi rentang koordinat, akurasi `> 0`, check-in tunggal (`409 Conflict`), batas waktu masa depan (`MaxFutureSkewMinutes`), hari yang sama, dan jendela waktu `-30` s/d `+60` menit dari `JamMulai` (WIB).
+
+### 3. Offline Storage & Sinkronisasi (Bonus +10 Poin)
+* **Read-through Cache:** Data dosen, mahasiswa, jadwal, dan konsultasi disimpan di `siakad_local.db3` (`FileSystem.AppDataDirectory`). Saat server tidak terjangkau, data cache tampil bersama `CacheNoticeBanner`; jika cache kosong tampil pesan ramah *"Data offline belum tersedia. Hubungkan ke server lalu coba lagi."*
+* **Draft Offline Persisten (`/mahasiswa/draft`):** Mahasiswa dapat membuat, mengedit, dan menghapus draft saat offline (termasuk saat cache jadwal kosong); draft tetap tersimpan setelah aplikasi ditutup dan dibuka ulang.
+* **Antrean & Sinkronisasi (`/mahasiswa/sinkronisasi`):** Check-in atau draft yang gagal kirim karena jaringan otomatis masuk `SyncQueueItem` berstatus `Pending` (anti-duplikasi). Tombol **Sinkronkan Sekarang** memproses antrean secara berurutan (`SemaphoreSlim`), memperbarui status menjadi `Synced` atau `Failed` (dengan pesan error dari API), mendukung **Coba Ulang**, **Hapus Item**, **Bersihkan Tersinkron**, **Tes Koneksi**, dan pengaturan **Server API**.
+* **Konektivitas:** `NetworkStatusService` menggabungkan `Connectivity.Current` dan status keterjangkauan API dari request terakhir (agar tetap akurat saat `adb reverse` aktif atau saat API di PC dimatikan).
+
+### 4. Tampilan Mobile-First (.NET 10)
+* Palet warna konsisten: `#F9F7F7` (latar), `#DBE2EF` (permukaan sekunder/border), `#3F72AF` (aksi utama), dan `#112D4E` (navy header/sidebar/teks), disertai ikon & splash screen topi akademik.
+* Bottom navigation bar pada layar mobile (`<= 640.98px`) dan sidebar sticky pada desktop (`>= 641px`), `SafeAreaEdges="All"` pada `MainPage.xaml`, touch target `44px` pada perangkat sentuh, serta penanganan tombol **Back** Android.
+
+---
+
+## Prasyarat & Teknologi
 
 | Komponen | Keterangan |
 |---|---|
-| **.NET 10 SDK** | Wajib. Unduh: <https://dotnet.microsoft.com/download/dotnet/10.0> |
-| **Workload MAUI** | Wajib untuk build frontend. Cek/instal: `dotnet workload install maui` |
-| **Visual Studio 2026** (opsional) | Edisi apa pun, dengan workload *.NET Multi-platform App UI development* — dipakai untuk F5/debug |
-| **Android SDK + Emulator** (opsional) | Hanya jika ingin menjalankan target Android |
-| **Database** | SQLite — **tidak perlu instal apa pun**, file `siakad.db` dibuat otomatis |
-
-**Stack:** ASP.NET Core Web API · EF Core (SQLite) · Swagger/OpenAPI · .NET MAUI Blazor Hybrid (Razor + Bootstrap) · xUnit.
+| **.NET 10 SDK** | Wajib (kompatibel juga dengan SDK lebih baru seperti .NET 11 yang menargetkan `net10.0`). |
+| **Workload MAUI** | Wajib untuk frontend. Instal: `dotnet workload install maui`. |
+| **Visual Studio 2026** *(opsional)* | Dengan workload *.NET Multi-platform App UI development* untuk F5/debug. |
+| **Android SDK + Emulator / HP** *(opsional)* | Diperlukan untuk menjalankan target Android. |
+| **Database** | SQLite — tidak perlu instalasi terpisah. |
 
 **Paket NuGet utama:**
-
-* Backend: `Microsoft.AspNetCore.OpenApi`, `Microsoft.EntityFrameworkCore.Sqlite`, `Microsoft.EntityFrameworkCore.Tools`, `Swashbuckle.AspNetCore`
-* Test: `Microsoft.AspNetCore.Mvc.Testing`, `xunit`, `xunit.runner.visualstudio`, `coverlet.collector`
-
-> Semua versi paket sudah dikunci di file `.csproj` masing-masing proyek — cukup jalankan `dotnet restore` (otomatis saat build pertama).
+* **Backend:** `Microsoft.AspNetCore.OpenApi`, `Microsoft.EntityFrameworkCore.Sqlite`, `Microsoft.EntityFrameworkCore.Tools`, `Swashbuckle.AspNetCore`
+* **Frontend:** `Microsoft.Maui.Controls`, `Microsoft.AspNetCore.Components.WebView.Maui`, `sqlite-net-pcl`, `SQLitePCLRaw.bundle_green`
+* **Test:** `Microsoft.AspNetCore.Mvc.Testing`, `Microsoft.EntityFrameworkCore.Sqlite`, `xunit`, `xunit.runner.visualstudio`, `coverlet.collector`
 
 ---
 
-## 🚀 Cara Menjalankan (Langkah Demi Langkah)
+## Cara Menjalankan
 
-### Langkah 0 — Clone repositori
-
-```bash
-git clone https://github.com/SeanWang138/PemrogramanMobile_UTS2026_SIAKADSederhana.git
-cd PemrogramanMobile_UTS2026_SIAKADSederhana
-```
-
-### Langkah 1 — Jalankan Backend API
+### 1. Clone Repositori
 
 ```bash
-cd SiakadSederhana.API
-dotnet run --launch-profile http
+git clone https://github.com/SeanWang138/PemrogramanMobile_Project2026_SIAKADSederhana.git
+cd PemrogramanMobile_Project2026_SIAKADSederhana
 ```
 
-Perhatikan pesan di terminal — ini tanda API hidup:
+### 2. Jalankan Backend API
 
-```text
-Now listening on: http://localhost:5103
+Untuk **Windows Desktop, Android Emulator (AVD), dan HP Android via USB**:
+
+```powershell
+dotnet run --project SiakadSederhana.API --launch-profile http
 ```
 
-* Saat pertama dijalankan, database `siakad.db` + migrasi + **data seed** (3 dosen, 5 mahasiswa) dibuat **otomatis** — tidak ada langkah manual sama sekali.
-* Cek di browser: **<http://localhost:5103/swagger>** — seluruh endpoint bisa dilihat dan dicoba langsung dari Swagger.
-* **Biarkan terminal API ini tetap terbuka** selama memakai aplikasi.
-* Jika **HP Android terpasang via USB**, terminal juga menampilkan `OK: USB forwarding aktif …` — `adb reverse` dibuat otomatis, jadi HP langsung bisa mengakses API tanpa satu pun perintah manual.
-* *(Alternatif: buka `SiakadSederhana.slnx` di Visual Studio, jadikan `SiakadSederhana.API` startup project, lalu tekan F5.)*
+Untuk **HP Android lewat Wi-Fi LAN** (bind ke semua antarmuka jaringan `0.0.0.0:5103`):
 
-### Langkah 2 — Jalankan Frontend MAUI Blazor Hybrid
+```powershell
+dotnet run --project SiakadSederhana.API --launch-profile http-lan
+```
 
-**Jalur A — Visual Studio (paling mudah):**
+Saat API pertama kali dijalankan:
+* Migrasi EF Core (`InitialCreate` dan `AddPerwalianKonsultasi`) dijalankan otomatis dan membuat `SiakadSederhana.API/siakad.db`.
+* Data seed demo dibuat otomatis secara idempotent: **3 dosen**, **5 mahasiswa**, **11 jadwal**, dan **7 konsultasi** dengan tanggal relatif terhadap hari ini (WIB) — termasuk **1 sesi `Disetujui` + `TatapMuka` hari ini** milik Budi Santoso yang siap langsung diuji untuk check-in Geolocation.
+* Swagger UI tersedia di `http://localhost:5103/swagger` dan health check di `http://localhost:5103/api/health`.
+* Jika HP Android terhubung via USB (USB debugging aktif), `UsbForwarding.cs` otomatis menjalankan `adb reverse tcp:5103 tcp:5103`.
 
-1. Buka `SiakadSederhana.slnx` di Visual Studio.
-2. Pilih startup project **`SiakadSederhana`** (bukan `.API`).
-3. Pilih target **Windows Machine** (toolbar atas), lalu **F5**.
-4. Jendela aplikasi **SiAkademik** terbuka.
+### 3. Jalankan Frontend MAUI Blazor Hybrid
 
-**Jalur B — Terminal:**
+**Lewat Visual Studio:** buka `SiakadSederhana.slnx`, pilih startup project `SiakadSederhana`, pilih target **Windows Machine** atau **Android**, lalu tekan **F5**.
 
-```bash
-# dari folder root repo
+**Lewat terminal (Windows Desktop):**
+
+```powershell
 dotnet run --project SiakadSederhana/SiakadSederhana.csproj -f net10.0-windows10.0.19041.0
 ```
 
-### Langkah 3 — Verifikasi cepat
+**Build target Android:**
 
-| Tanda | Arti |
-|---|---|
-| Dashboard menampilkan **angka statistik** (jumlah dosen, mahasiswa, dsb.) | ✅ Frontend ↔ API tersambung — semuanya siap |
-| Dashboard menampilkan **panel merah "API tidak dapat dihubungi"** | ❌ Backend belum jalan / salah alamat — kembali ke Langkah 1 |
-
-Setelah itu silakan mencoba: **Beranda** (dashboard) → **Dosen** (tambah/edit/hapus) → **Mahasiswa** (tambah dengan dropdown dosen wali, pencarian, pagination).
-
----
-
-## 📱 Yang Perlu Disesuaikan di Device Anda
-
-Alamat API dibedakan **otomatis per platform dan per jenis perangkat** (emulator vs HP fisik) di `SiakadSederhana/MauiProgram.cs`:
-
-```csharp
-#if ANDROID
-var apiBaseAddress = DeviceInfo.DeviceType == DeviceType.Virtual
-    ? "http://10.0.2.2:5103"      // emulator Android → host PC
-    : "http://127.0.0.1:5103";    // HP fisik → lewat adb reverse (otomatis)
-#else
-var apiBaseAddress = "http://localhost:5103";  // Windows Desktop
-#endif
-builder.Services.AddSingleton(_ => new HttpClient
-{
-    BaseAddress = new Uri(apiBaseAddress),
-    Timeout = TimeSpan.FromSeconds(15)
-});
+```powershell
+dotnet build SiakadSederhana/SiakadSederhana.csproj -f net10.0-android
 ```
 
-Tabel penyesuaian — **cek kondisi Anda**:
+---
 
-| Kondisi di komputer/perangkat Anda | Yang harus dilakukan |
-|---|---|
-| **Windows Desktop** (jalur utama) | **Tidak ada perubahan apa pun.** Jika Windows Firewall menampilkan dialog izin jaringan saat pertama kali API dijalankan, klik **Izinkan** (port 5103). |
-| **Android Emulator** (AVD) | **Tidak ada perubahan** — kode otomatis memakai `10.0.2.2` (alias host PC dari dalam emulator). Pastikan API berjalan di PC sebelum membuka app. |
-| **HP Android fisik (USB)** | **Tidak ada perubahan apa pun.** Colok HP via USB (USB debugging aktif), jalankan API, lalu buka app — `adb reverse tcp:5103 tcp:5103` dibuat **otomatis dua lapis**: saat API dijalankan (baris `OK: USB forwarding aktif …` di terminal) dan saat build/deploy target Android. |
-| **HP Android fisik (satu Wi-Fi)** | Cek IP PC (`ipconfig` → IPv4, mis. `192.168.1.5`), **lalu ubah** `127.0.0.1` (cabang HP fisik di `MauiProgram.cs`) menjadi IP tersebut → `http://192.168.1.5:5103`. PC dan HP harus satu jaringan; izinkan firewall port 5103 untuk jaringan privat. Catatan: jalur otomatis `adb reverse` hanya lewat kabel USB. |
-| **Port 5103 sudah terpakai program lain** | Ubah di **dua tempat agar selalu sinkron**: (1) `SiakadSederhana.API/Properties/launchSettings.json` → `applicationUrl`; (2) `MauiProgram.cs` → `apiBaseAddress`. Contoh port 5200: `http://localhost:5200`. |
-| **Build frontend gagal: "file is being used by another process"** | Aplikasi MAUI masih terbuka — **tutup jendela app dulu**, lalu build ulang. |
-| **Ingin reset data ke bawaan** | Tutup API, hapus file `SiakadSederhana.API/siakad.db`, jalankan ulang API — migrasi + seed dibuat kembali otomatis. |
+## Penyesuaian Perangkat, Port & Konfigurasi
 
-> Catatan penting:
->
-> * API sengaja memakai **HTTP** (port 5103) agar tidak ada kendala sertifikat *self-signed* HTTPS di emulator/perangkat; app Android memakai `android:usesCleartextTraffic="true"` agar traffic `http://` diizinkan sistem.
-> * `UseHttpsRedirection` sengaja **tidak dipasang** di `Program.cs`: redirect ke port HTTPS 7005 akan merusak jalur `adb reverse` yang hanya meneruskan port 5103. Profile `https` tetap tersedia di `launchSettings.json` tetapi tidak diperlukan.
+### Base URL 2 Lapis (Tanpa Rebuild/Restart)
+`ApiBaseUrlProvider.cs` menentukan alamat API secara otomatis jika tidak ada override:
+
+| Perangkat | Base URL Default | Catatan |
+|---|---|---|
+| **Windows Desktop** | `http://localhost:5103` | Langsung siap pakai. |
+| **Android Emulator (AVD)** | `http://10.0.2.2:5103` | Alias host PC dari dalam emulator. |
+| **HP Android fisik (USB)** | `http://127.0.0.1:5103` | Memakai `adb reverse tcp:5103 tcp:5103` otomatis saat API berjalan dan saat build Android. |
+| **HP Android fisik (Wi-Fi LAN / Dev Tunnel)** | Override runtime | Jalankan API dengan `--launch-profile http-lan`, cek IPv4 PC (`ipconfig`), lalu ubah URL lewat tombol **Server API** di halaman *Pilih Pengguna*, *Sinkronisasi*, atau top bar/sidebar (dilengkapi **Tes Koneksi** & **Reset Default**). |
+
+> [!NOTE]
+> `app.UseHttpsRedirection()` sengaja **tidak** dipasang di `Program.cs` karena redirect ke port HTTPS `7005` akan memutus jalur `adb reverse` pada port `5103`. Android memakai `Platforms/Android/Resources/xml/network_security_config.xml` untuk mengizinkan HTTP lokal selama pengembangan/demo.
+
+### Sinkronisasi Port `5103`
+Jika port default perlu diubah, perbarui 4 lokasi berikut agar tetap sinkron:
+1. `SiakadSederhana.API/Properties/launchSettings.json` (`http` dan `http-lan`)
+2. `SiakadSederhana.API/UsbForwarding.cs` (membaca `ASPNETCORE_URLS` / `ApiOptions:Port`, default `5103`)
+3. `SiakadSederhana/SiakadSederhana.csproj` (`<SiakadApiPort>5103</SiakadApiPort>`)
+4. `SiakadSederhana/Services/ApiBaseUrlProvider.cs` (`DefaultPort = 5103`)
+
+### Konfigurasi Check-in (`SiakadSederhana.API/appsettings.json`)
+
+```json
+{
+  "ConnectionStrings": {
+    "DefaultConnection": "Data Source=siakad.db"
+  },
+  "CheckIn": {
+    "EnforceSameDay": true,
+    "EnforceTimeWindow": true,
+    "MinutesBefore": 30,
+    "MinutesAfter": 60,
+    "MaxFutureSkewMinutes": 5,
+    "TimeZoneId": "Asia/Jakarta"
+  }
+}
+```
+
+> [!TIP]
+> Saat demo check-in di luar jam slot, ubah `EnforceSameDay` atau `EnforceTimeWindow` menjadi `false` sementara (lalu restart API), atau reset database `siakad.db` agar seed demo membuat ulang slot hari ini.
 
 ---
 
-## 🏗️ Struktur Proyek
+## Struktur Proyek
 
 ```text
-SiakadSederhana/                        # Root repository
-├── .gitignore
-├── .gitattributes
-├── SiakadSederhana.slnx                # Solution file (.NET 10, format XML)
-│
-├── SiakadSederhana.API/                # ── Backend Web API ──
+SiakadSederhana/
+├── SiakadSederhana.slnx
+├── SiakadSederhana.API/
 │   ├── Controllers/
-│   │   ├── DosenController.cs          # CRUD Dosen + proteksi relasi wali
-│   │   └── MahasiswaController.cs      # CRUD Mahasiswa + DTO proyeksi NamaDosenWali
-│   ├── Models/
-│   │   ├── Dosen.cs                    # Entitas Dosen
-│   │   └── Mahasiswa.cs                # Entitas Mahasiswa (relasi ke Dosen)
-│   ├── DTOs/
-│   │   └── AkademikDtos.cs             # DTO request/response + DataAnnotations
+│   │   ├── DosenController.cs               # CRUD Dosen + proteksi relasi wali/jadwal
+│   │   ├── MahasiswaController.cs           # CRUD Mahasiswa + proteksi konsultasi aktif
+│   │   ├── HealthController.cs              # GET /api/health
+│   │   ├── JadwalKonsultasiController.cs    # 7 endpoint jadwal konsultasi
+│   │   └── KonsultasiController.cs          # 10 endpoint konsultasi & check-in
 │   ├── Data/
-│   │   ├── SiakadDbContext.cs           # DbContext, relasi 1-N, seeding
-│   │   └── Migrations/                 # Migrasi EF Core (InitialCreate)
-│   ├── Properties/launchSettings.json  # Port API: http://localhost:5103
-│   ├── UsbForwarding.cs                # Auto "adb reverse" untuk HP Android (best-effort)
+│   │   ├── SiakadDbContext.cs               # Relasi Restrict + filtered unique index
+│   │   ├── DbInitializer.cs                 # Runtime demo seeder idempotent
+│   │   └── Migrations/                      # InitialCreate & AddPerwalianKonsultasi
+│   ├── DTOs/                                # AkademikDtos, PerwalianDtos
+│   ├── Models/                              # Dosen, Mahasiswa, JadwalKonsultasi, Konsultasi, PerwalianConstants
+│   ├── Options/CheckInOptions.cs            # Opsi jendela waktu & zona waktu WIB
+│   ├── Properties/launchSettings.json       # Profile http, http-lan, https
+│   ├── UsbForwarding.cs                     # Auto adb reverse (skip di Environment=Testing)
 │   ├── appsettings.json
-│   └── Program.cs                      # Pipeline: Swagger + migrasi + seed + auto adb reverse
+│   └── Program.cs
 │
-├── SiakadSederhana/                    # ── Frontend MAUI Blazor Hybrid ──
-│   ├── MauiProgram.cs                  # DI + BaseAddress HttpClient per platform
+├── SiakadSederhana/
 │   ├── Components/
-│   │   ├── Layout/
-│   │   │   ├── MainLayout.razor        # Kerangka layout + ToastHost
-│   │   │   └── NavMenu.razor           # Navbar "SiAkademik" + logo + menu modul
+│   │   ├── Layout/                          # MainLayout, EmptyLayout, NavMenu
 │   │   ├── Pages/
-│   │   │   ├── Home.razor              # Dashboard statistik + widget analitik
-│   │   │   ├── Dosen/
-│   │   │   │   ├── DosenList.razor     # Tabel dosen + pagination/sorting
-│   │   │   │   └── DosenForm.razor     # Form tambah/edit dosen
-│   │   │   └── Mahasiswa/
-│   │   │       ├── MahasiswaList.razor # Tabel mahasiswa + pencarian
-│   │   │       └── MahasiswaForm.razor # Form mahasiswa + dropdown dosen wali
-│   │   └── Shared/
-│   │       ├── ConfirmDialog.razor     # Konfirmasi aksi hapus
-│   │       ├── ToastHost.razor         # Notifikasi sukses/gagal
-│   │       ├── LoadingSpinner.razor    # Indikator loading
-│   │       ├── ErrorAlert.razor        # Panel error API
-│   │       └── EmptyState.razor        # Tampilan data kosong
-│   ├── Models/
-│   │   ├── Dosen.cs                    # Model client + validasi UI
-│   │   └── Mahasiswa.cs                # Model client + validasi UI
-│   ├── Services/
-│   │   ├── ApiService.cs               # Helper HTTP dasar (GET/POST/PUT/DELETE + pesan error)
-│   │   ├── ApiResult.cs                # Bentuk hasil generic (sukses/gagal + payload)
-│   │   ├── DosenService.cs             # Aksi CRUD dosen via HttpClient
-│   │   ├── MahasiswaService.cs         # Aksi CRUD mahasiswa via HttpClient
-│   │   └── ToastService.cs             # State notifikasi antar-halaman
-│   └── wwwroot/
-│       ├── index.html                  # <title>SiAkademik</title>
-│       └── app.css                     # Gaya global + widget dashboard
+│   │   │   ├── PilihPengguna.razor          # Pemilih peran & akun (fallback cache)
+│   │   │   ├── Home.razor                   # Dashboard Petugas Akademik (UTS)
+│   │   │   ├── NotFound.razor
+│   │   │   ├── Dosen/                       # DosenList, DosenForm, DashboardDosen, JadwalSaya,
+│   │   │   │                                # JadwalForm, PermohonanKonsultasi, DetailPermohonan, HasilKonsultasi
+│   │   │   └── Mahasiswa/                   # MahasiswaList, MahasiswaForm, DashboardMahasiswa, PilihJadwal,
+│   │   │                                    # AjukanKonsultasi, KonsultasiSaya, DetailKonsultasi,
+│   │   │                                    # CheckIn, DraftOffline, Sinkronisasi
+│   │   └── Shared/                          # StatusBadge, ConnectivityBanner, CacheNoticeBanner,
+│   │                                        # ApiSettingsDialog, ConfirmDialog, ToastHost,
+│   │                                        # LoadingSpinner, ErrorAlert, EmptyState
+│   ├── Models/                              # Dosen, Mahasiswa, PerwalianModels, AppEnums, Local/LocalEntities
+│   ├── Services/                            # ApiService, ApiResult, ApiBaseUrlProvider, NetworkStatusService,
+│   │                                        # UserSessionService, AppNavigationService, LocationService,
+│   │                                        # LocalDatabaseService, SyncService, ToastService,
+│   │                                        # DosenService, MahasiswaService, JadwalService, KonsultasiService
+│   ├── Platforms/                           # AndroidManifest, network_security_config, colors.xml, iOS, Windows
+│   ├── Resources/                           # AppIcon & Splash SVG
+│   └── wwwroot/                             # index.html, app.css, js/siakad.js
 │
-└── SiakadSederhana.API.Tests/          # ── Integration Test ──
-    ├── ApiTestFactory.cs               # WebApplicationFactory + SQLite in-memory
-    ├── DosenControllerTests.cs         # 14 test endpoint dosen
-    └── MahasiswaControllerTests.cs     # 15 test endpoint mahasiswa
+└── SiakadSederhana.API.Tests/
+    ├── ApiTestFactory.cs                    # WebApplicationFactory + SQLite in-memory (Testing)
+    ├── HealthAndSchemaTests.cs              # 6 test health, Restrict, filtered unique index, seeder
+    ├── DosenControllerTests.cs              # 14 test UTS dosen
+    ├── MahasiswaControllerTests.cs          # 15 test UTS mahasiswa
+    ├── JadwalKonsultasiControllerTests.cs   # 13 test jadwal konsultasi
+    └── KonsultasiControllerTests.cs         # 11 test konsultasi, state machine, check-in, proteksi relasi
 ```
 
 ---
 
-## 🌐 Spesifikasi API
+## Spesifikasi API (28 Endpoint)
 
-Base URL: `http://localhost:5103` — interaktif via **Swagger**: <http://localhost:5103/swagger>
+Base URL: `http://localhost:5103` · Dokumentasi interaktif: `http://localhost:5103/swagger`  
+Seluruh respons menggunakan DTO (tanpa circular JSON). Respons error memakai `{ "message": "..." }` atau `ValidationProblemDetails`.
 
-### Endpoint
+### Health & Data Master (UTS) — 11 Endpoint
+* `GET /api/health` → `200 OK`
+* `/api/dosen`: `GET`, `GET /{id:int}`, `POST`, `PUT /{id:int}`, `DELETE /{id:int}` *(tolak `409` jika masih jadi wali atau punya jadwal)*
+* `/api/mahasiswa`: `GET`, `GET /{id:int}`, `POST`, `PUT /{id:int}` *(tolak `409` ganti dosen wali saat ada konsultasi aktif)*, `DELETE /{id:int}` *(tolak `409` jika punya riwayat konsultasi)*
 
-**Dosen — `/api/dosen`**
+### Jadwal Konsultasi — 7 Endpoint
 
-| Method | Route | Sukses | Kegagalan |
+| Method | Endpoint | Header | Status |
 |---|---|---|---|
-| GET | `/api/dosen` | `200 OK` | — |
-| GET | `/api/dosen/{id}` | `200 OK` | `404 Not Found` |
-| POST | `/api/dosen` | `201 Created` | `400 Bad Request` (validasi) · `409 Conflict` (NIDN duplikat) |
-| PUT | `/api/dosen/{id}` | `204 No Content` | `400` · `404` · `409` (NIDN dipakai dosen lain) |
-| DELETE | `/api/dosen/{id}` | `204 No Content` | `404` · `409 Conflict` (masih menjadi dosen wali mahasiswa) |
+| `GET` | `/api/jadwal-konsultasi` *(opsional `?status=`)* | — | `200` |
+| `GET` | `/api/jadwal-konsultasi/{id:int}` | — | `200`, `404` |
+| `GET` | `/api/dosen/{dosenId:int}/jadwal-konsultasi` | — | `200`, `404` |
+| `GET` | `/api/dosen/{dosenId:int}/jadwal-konsultasi/tersedia` | — | `200`, `404` |
+| `POST` | `/api/jadwal-konsultasi` | `X-Dosen-Id` *(opsional)* | `201`, `400`, `403`, `409` |
+| `PUT` | `/api/jadwal-konsultasi/{id:int}` | `X-Dosen-Id` *(wajib)* | `200`, `400`, `403`, `404`, `409` |
+| `DELETE` | `/api/jadwal-konsultasi/{id:int}` | `X-Dosen-Id` *(wajib)* | `204`, `400`, `403`, `404`, `409` |
 
-**Mahasiswa — `/api/mahasiswa`**
+### Konsultasi — 10 Endpoint
 
-| Method | Route | Sukses | Kegagalan |
+| Method | Endpoint | Header | Status |
 |---|---|---|---|
-| GET | `/api/mahasiswa` | `200 OK` (tiap item memuat `namaDosenWali`) | — |
-| GET | `/api/mahasiswa/{id}` | `200 OK` | `404 Not Found` |
-| POST | `/api/mahasiswa` | `201 Created` | `400` · `409 Conflict` (NIM duplikat) |
-| PUT | `/api/mahasiswa/{id}` | `204 No Content` | `400` · `404` · `409` (NIM dipakai mahasiswa lain) |
-| DELETE | `/api/mahasiswa/{id}` | `204 No Content` | `404` |
+| `GET` | `/api/konsultasi/{id:int}` | — | `200`, `404` |
+| `GET` | `/api/mahasiswa/{mahasiswaId:int}/konsultasi` | — | `200`, `404` |
+| `GET` | `/api/dosen/{dosenId:int}/konsultasi` | — | `200`, `404` |
+| `POST` | `/api/konsultasi` | `X-Mahasiswa-Id` *(opsional)* | `201`, `400`, `403`, `404`, `409` |
+| `PUT` | `/api/konsultasi/{id:int}` | `X-Mahasiswa-Id` *(opsional)* | `200`, `400`, `403`, `404`, `409` |
+| `PUT` | `/api/konsultasi/{id:int}/setujui` | `X-Dosen-Id` *(wajib)* | `200`, `400`, `403`, `404`, `409` |
+| `PUT` | `/api/konsultasi/{id:int}/tolak` | `X-Dosen-Id` *(wajib)* | `200`, `400`, `403`, `404`, `409` |
+| `PUT` | `/api/konsultasi/{id:int}/selesaikan` | `X-Dosen-Id` *(wajib)* | `200`, `400`, `403`, `404`, `409` |
+| `PUT` | `/api/konsultasi/{id:int}/batalkan` | `X-Mahasiswa-Id` / `X-Dosen-Id` | `200`, `400`, `403`, `404`, `409` |
+| `POST` | `/api/konsultasi/{id:int}/check-in` | `X-Mahasiswa-Id` *(opsional)* | `200`, `400`, `403`, `404`, `409` |
 
-### Aturan Bisnis & Validasi (server-side, `AkademikDtos.cs`)
-
-| Field | Aturan | Respons gagal |
-|---|---|---|
-| NIDN / NIM | Wajib, maks. 20 karakter, **unik** (case-insensitive) | `400` / `409` |
-| Nama, Email, Prodi | Wajib, maks. 100 karakter | `400 Bad Request` |
-| Email | Harus format email valid (`EmailAddress` + regex) | `400 Bad Request` |
-| Angkatan | Wajib, rentang **2020–2026** | `400 Bad Request` |
-| Dosen wali | Wajib dipilih dan harus merujuk dosen yang ada | `400 Bad Request` |
-| Hapus dosen | **Ditolak** selama masih menjadi dosen wali | `409 Conflict` + pesan jelas |
-| `MahasiswaDto` | Proyeksi LINQ berisi `namaDosenWali` (string) — **tanpa circular JSON** | — |
-
-> Validasi form di frontend hanya pelengkap UX; **otoritas validasi tetap di server**.
+**Aturan bisnis utama (otoritatif di server):**
+* Mahasiswa hanya boleh memesan slot milik **dosen walinya**.
+* **Filtered unique index** SQLite pada status aktif (`Diajukan`, `Disetujui`, `Selesai`) menjamin maksimal 1 konsultasi aktif per slot sekaligus memungkinkan slot kembali `Tersedia` dan dipesan ulang saat konsultasi `Ditolak` atau `Dibatalkan` (jika waktu jadwal belum lewat; jika sudah lewat menjadi `Dibatalkan`).
+* `Selesai`, `Ditolak`, dan `Dibatalkan` bersifat **final** (`409 Conflict`).
+* Jadwal yang pernah memiliki riwayat konsultasi apa pun tidak dapat dihapus (`409 Conflict`).
 
 ---
 
-## ⭐ Fitur Bonus (10 poin)
+## Pengujian
 
-| Bonus | Nilai | Penerapan di aplikasi |
-|---|---|---|
-| **Pencarian data mahasiswa** | 3 | Kotak pencarian di `MahasiswaList` — filter instan case-insensitive berdasarkan **NIM atau nama mahasiswa** |
-| **Dashboard menampilkan data aktual** | 2 | `Home.razor` menghitung statistik langsung dari API: 3 kartu ringkasan, widget *Analisis Beban Dosen Wali* (dengan badge "Belum Ada Bimbingan"), widget *Distribusi Angkatan* 2020–2026 |
-| **Pagination & sorting** | 2 | Pagination (**5 baris per halaman**) + sorting kolom pada tabel dosen & mahasiswa — dihitung di client dari data API: dosen (NIDN, nama, email, prodi) dan mahasiswa (NIM, nama, email, angkatan, dosen wali) |
-| **Unit/integration test** | 3 | **29 integration test** (xUnit + `WebApplicationFactory` + SQLite in-memory) di `SiakadSederhana.API.Tests` |
+### Integration Test Otomatis (59 Test)
 
----
-
-## 🧪 Pengujian
-
-### Matriks Skenario Manual (T01–T09)
-
-| ID | Skenario | Hasil yang diharapkan | Status |
-|---|---|---|---|
-| **T01** | Tambah dosen valid | Data tersimpan & muncul di daftar dosen | ✅ Pass |
-| **T02** | Tambah dosen dengan email invalid | Ditolak validasi email (`400 Bad Request`) | ✅ Pass |
-| **T03** | Tambah dosen dengan NIDN duplikat | Ditolak API (`409 Conflict`) | ✅ Pass |
-| **T04** | Tambah mahasiswa + pilih dosen wali | Tersimpan dengan relasi dosen wali yang dipilih | ✅ Pass |
-| **T05** | Mengubah dosen wali mahasiswa | Nama dosen wali pada daftar mahasiswa ikut terbarui | ✅ Pass |
-| **T06** | Hapus data mahasiswa | Data terhapus dari UI & database | ✅ Pass |
-| **T07** | Hapus dosen yang masih menjadi wali | Ditolak API (`409 Conflict`) dengan pesan jelas | ✅ Pass |
-| **T08** | Akses ID yang tidak ada | API merespons `404 Not Found` | ✅ Pass |
-| **T09** | Backend offline/mati | Frontend menampilkan panel error yang jelas, aplikasi **tidak crash** | ✅ Pass |
-
-### Integration Test Otomatis (29 test)
-
-```bash
+```powershell
 dotnet test SiakadSederhana.API.Tests/SiakadSederhana.API.Tests.csproj
 ```
 
-* Memakai `WebApplicationFactory` — API dijalankan **in-process**, jadi **tidak perlu menyalakan API manual** dan tidak mengubah `siakad.db` (memakai SQLite *in-memory* per test class).
-* Cakupan: CRUD dosen & mahasiswa, semua kode status (200/201/204/400/404/409), uniknya NIDN/NIM, proteksi hapus dosen wali, dan proyeksi `namaDosenWali`.
-* Hasil terakhir: **29/29 lulus, 0 gagal**.
+* Berjalan *in-process* menggunakan `WebApplicationFactory` dan SQLite *in-memory* (tidak perlu menyalakan API dan tidak menyentuh `siakad.db`).
+* Hasil terakhir: **59/59 lulus, 0 gagal** (29 regresi UTS + 6 health/skema/seeder + 13 jadwal konsultasi + 11 konsultasi & check-in).
+
+### Matriks Skenario (T01–T26)
+
+| ID | Skenario | Status |
+|---|---|---|
+| **T01–T08** | Regresi CRUD Dosen & Mahasiswa (valid, email invalid, duplikat, ganti wali, hapus, proteksi `409`, `404`) | ✅ Pass (xUnit + manual UTS) |
+| **T09** | Backend offline saat aplikasi dibuka (tidak crash) | ⏳ Perlu uji ulang manual v2.0 *(pass di UTS)* |
+| **T10–T11** | Dosen buat jadwal valid (`201`) & tolak jam selesai `<=` jam mulai (`400`) | ✅ API Pass (xUnit) · ⏳ Uji manual UI |
+| **T12** | Mahasiswa hanya melihat jadwal `Tersedia` milik dosen wali | ✅ API Pass (xUnit) · ⏳ Uji manual UI |
+| **T13–T14** | Mahasiswa ajukan konsultasi (`Dipesan`) & dua mahasiswa pilih slot sama (`409`) | ✅ API Pass (xUnit) · ⏳ Uji manual UI |
+| **T15–T17** | Dosen setujui, tolak tanpa alasan (`400`), dan selesaikan konsultasi (`Selesai`) | ✅ API Pass (xUnit) · ⏳ Uji manual UI |
+| **T18–T19** | Permission lokasi Android diberikan & ditolak (tidak crash) | ⏳ Belum diuji *(manual Android)* |
+| **T20** | Check-in dua kali ditolak (`409 Conflict`) | ✅ API Pass (xUnit) · ⏳ Uji manual UI |
+| **T21–T22** | Buka app offline (cache + banner) & buat draft offline persisten setelah restart | ⏳ Belum diuji *(manual Android/Windows)* |
+| **T23–T24** | Check-in offline masuk `Pending` & sinkronkan kembali menjadi `Synced` | ⏳ Belum diuji *(manual Android)* |
+| **T25** | Cache belum ada saat offline tampil pesan ramah | ⏳ Belum diuji *(manual Android/Windows)* |
+| **T26** | Pesan error validasi API ditampilkan ramah di UI | ✅ API Pass (xUnit) · ⏳ Uji manual UI |
 
 ---
 
-## ❓ Troubleshooting
+## Troubleshooting
 
-| Gejala | Penyebab & solusi |
+| Gejala | Solusi |
 |---|---|
-| Halaman dashboard menampilkan panel merah "API tidak dapat dihubungi" | API belum dijalankan, atau port berubah. Pastikan terminal API menampilkan `Now listening on: http://localhost:5103`. |
-| App di HP panel merah, tetapi Chrome di HP bisa membuka Swagger | Koneksi jaringan sudah benar — biasanya app membuka data sebelum API hidup. **Tutup paksa app lalu buka lagi**; pastikan kabel USB sudah terpasang sebelum membuka app (auto `adb reverse` aktif saat API start). |
-| `error MSB3027 ... file is being used by another process` | Aplikasi MAUI masih terbuka — tutup dulu, lalu build ulang. |
-| `error NETSDK1147 ... workload maui not installed` | Jalankan `dotnet workload install maui`, atau instal workload *.NET Multi-platform App UI development* lewat Visual Studio Installer. |
-| Build frontend gagal target Android | Pastikan Android SDK + Emulator terpasang via Visual Studio Device Manager, dan emulator sudah **menyala** (atau HP terpasang via USB dengan debugging aktif) sebelum menekan Run. |
-| Port 5103 sudah dipakai program lain | Lihat tabel penyesuaian di atas (ubah di `launchSettings.json` **dan** `MauiProgram.cs`). |
-| Data aneh/sudah berubah saat demo | Reset ke bawaan: tutup API → hapus `siakad.db` → jalankan API lagi (seed 3 dosen + 5 mahasiswa dibuat ulang). |
+| Status selalu **Offline** / gagal terhubung ke API | Pastikan terminal API menampilkan `Now listening on: http://localhost:5103`. Untuk HP via Wi-Fi, gunakan `--launch-profile http-lan` dan atur `http://<IPv4-PC>:5103` lewat tombol **Server API**. |
+| HP via USB tidak bisa akses API | Jalankan manual `adb reverse tcp:5103 tcp:5103` (pastikan USB debugging aktif) atau restart API saat kabel USB sudah terpasang. |
+| Check-in ditolak karena di luar jam | Gunakan slot demo hari ini yang dibuat seeder, atau ubah `CheckIn:EnforceTimeWindow` / `EnforceSameDay` ke `false` di `appsettings.json` sementara. |
+| Izin lokasi ditolak permanen di Android | Tekan tombol **Buka Pengaturan Aplikasi** pada halaman Check-in lalu aktifkan izin lokasi *Saat aplikasi digunakan*. |
+| `error MSB3027` saat rebuild Windows | Tutup jendela aplikasi **SiAkademik** yang masih berjalan, lalu build ulang. |
+| Reset data server | Tutup API, hapus `SiakadSederhana.API/siakad.db*`, lalu jalankan ulang API. |
+| Reset cache/draft lokal | Di Android: *App info → Storage → Clear storage*. Di Windows: hapus `siakad_local.db3` di folder `AppDataDirectory` aplikasi. |
 
 ---
 
-## 📦 Tautan Deliverable
+## Tautan Deliverable
 
-* **Source code:** <https://github.com/SeanWang138/PemrogramanMobile_UTS2026_SIAKADSederhana>
+* **Source code:** <https://github.com/SeanWang138/PemrogramanMobile_Project2026_SIAKADSederhana>
+* **Laporan dokumentasi (PDF/DOCX):** *(ditambahkan setelah pengujian manual & screenshot selesai)*
+* **Video demo:** *(ditambahkan setelah perekaman demo selesai)*
 
 ---
 
-## 🤖 Deklarasi Penggunaan Alat AI & Integritas Akademik
+## Deklarasi Penggunaan Alat AI & Integritas Akademik
 
-Sesuai dengan ketentuan integritas akademik tugas UTS, alat bantu AI digunakan untuk mendukung proses pengembangan aplikasi dengan rincian:
+Sesuai ketentuan integritas akademik mata kuliah Pemrograman Mobile, alat bantu AI digunakan selama pengembangan proyek (UTS & UAS) untuk:
+* **ChatGPT:** *Brainstorming* arsitektur *client-server*, perancangan skema database/DTO, dan penyusunan draf dokumentasi awal.
+* **Gemini / Antigravity / OpenCode:** Asisten pemrograman untuk perancangan spesifikasi teknis, penulisan kode C# / ASP.NET Core / Razor Blazor / CSS, perancangan integration test, audit kualitas kode/UI/keamanan, serta debugging.
 
-* **ChatGPT:** Digunakan untuk *brainstorming* konsep arsitektur *Client-Server*, perancangan struktur DTO, dan penyusunan draf dokumentasi/README.
-* **Gemini / OpenCode:** Digunakan sebagai asisten koding dalam pembuatan instruksi prompt requirement, generasi sintaks C# / Razor Blazor, validasi query LINQ, serta debugging penanganan error HTTP.
-
-*Seluruh kode, logika bisnis, dan pengujian aplikasi telah dipahami, diverifikasi, dan diuji secara mandiri.*
+*Seluruh kode, aturan bisnis, dan pengujian aplikasi telah ditinjau, dipahami, dan diverifikasi secara mandiri.*
