@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256"><title>SiAkademik</title><rect width="256" height="256" rx="57.6" fill="#112D4E"/><g transform="translate(22.02 24.5) scale(0.828)" fill="#F9F7F7">
+  <title id="title">SiAkademik — Folio Puncak (Ukuran Kecil 16–32 px)</title>
+  <!-- Celah tulang punggung (28u) dan ruang negatif diamond diperlebar untuk ukuran mikro -->
+  <g id="symbol">
+    <polygon fill="#F9F7F7" points="128,44 194,82.11 128,120.21 62,82.11"/>
+    <path fill="#F9F7F7" d="M 26 128 A 95 95 0 0 1 114 150 L 114 206 A 95 95 0 0 0 26 184 Z"/>
+    <path fill="#F9F7F7" d="M 230 128 A 95 95 0 0 0 142 150 L 142 206 A 95 95 0 0 1 230 184 Z"/>
+  </g>
+</g></svg>

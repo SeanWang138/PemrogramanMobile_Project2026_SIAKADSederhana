@@ -1,134 +1,324 @@
-.navbar-toggler {
-    appearance: none;
-    cursor: pointer;
-    width: 3.5rem;
-    height: 2.5rem;
-    color: white;
-    position: absolute;
-    top: 0.5rem;
-    right: 1rem;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    background: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3e%3cpath stroke='rgba%28255, 255, 255, 0.55%29' stroke-linecap='round' stroke-miterlimit='10' stroke-width='2' d='M4 7h22M4 15h22M4 23h22'/%3e%3c/svg%3e") no-repeat center/1.75rem rgba(255, 255, 255, 0.1);
+/* ---------- Mobile: bottom navigation bar (<= 640px) ---------- */
+
+.siakad-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1030;
+    background-color: var(--siakad-surface);
+    border-top: 1px solid rgba(219, 226, 239, 0.9);
+    border-radius: 1.2rem 1.2rem 0 0;
+    box-shadow: 0 -6px 24px rgba(17, 45, 78, 0.08);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
 }
 
-.navbar-toggler:checked {
-    background-color: rgba(255, 255, 255, 0.5);
+.siakad-nav-list {
+    list-style: none;
+    margin: 0;
+    padding: 0.35rem 0.35rem;
+    display: flex;
+    align-items: stretch;
+    gap: 0.2rem;
 }
 
-.top-row {
-    min-height: 3.5rem;
-    background-color: rgba(0, 0, 0, 0.25);
-}
+    .siakad-nav-list > li {
+        flex: 1 1 0;
+        min-inline-size: 0;
+    }
 
-.navbar-brand {
-    font-size: 1.1rem;
-    font-weight: 600;
-    letter-spacing: 0.01em;
-    display: inline-flex;
+.siakad-nav ::deep .siakad-nav-link {
+    position: relative;
+    display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 0.6rem;
+    justify-content: center;
+    gap: 0.2rem;
+    min-block-size: 3.35rem;
+    padding: 0.32rem 0.2rem;
+    border-radius: 0.85rem;
     text-decoration: none;
-    color: #fff;
+    color: var(--siakad-muted);
+    font-size: clamp(0.64rem, 2.7vw, 0.74rem);
+    font-weight: 500;
+    line-height: 1.1;
+    transition: background-color 150ms ease, color 150ms ease, transform 100ms ease-out;
 }
 
-.logo-aplikasi {
+    .siakad-nav ::deep .siakad-nav-link:active {
+        transform: scale(0.96);
+    }
+
+    .siakad-nav ::deep .siakad-nav-link[aria-current="page"] {
+        background-color: var(--siakad-surface-tint);
+        color: var(--siakad-navy);
+        font-weight: 700;
+    }
+
+        .siakad-nav ::deep .siakad-nav-link[aria-current="page"] .nav-ikon {
+            color: var(--siakad-primary);
+        }
+
+.nav-ikon-slot {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 2.1rem;
-    height: 2.1rem;
-    flex-shrink: 0;
-    border-radius: 0.6rem;
-    background: linear-gradient(135deg, #3B82F6 0%, #1E40AF 65%, #172554 100%);
-    border: 1px solid rgba(255, 255, 255, 0.28);
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
-    color: #fff;
-    transition: transform 0.15s ease;
 }
 
-    .logo-aplikasi svg {
-        width: 1.25rem;
-        height: 1.25rem;
-    }
-
-.navbar-brand:hover {
-    color: #fff;
-    text-decoration: none;
+.nav-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    max-inline-size: 100%;
+    min-inline-size: 0;
 }
-
-    .navbar-brand:hover .logo-aplikasi {
-        transform: scale(1.08);
-    }
-
-    .navbar-brand:focus-visible {
-        outline: 2px solid #fff;
-        outline-offset: 3px;
-        border-radius: 6px;
-    }
 
 .nav-ikon {
-    width: 1.15rem;
-    height: 1.15rem;
-    margin-right: 0.65rem;
+    width: 1.22rem;
+    height: 1.22rem;
     flex-shrink: 0;
 }
 
-.nav-item {
-    font-size: 0.95rem;
-    padding-bottom: 0.5rem;
+.nav-label {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-inline-size: 100%;
 }
 
-    .nav-item:first-of-type {
-        padding-top: 1rem;
-    }
-
-    .nav-item:last-of-type {
-        padding-bottom: 1rem;
-    }
-
-    .nav-item ::deep .nav-link {
-        color: #dbe4f3;
-        background: none;
-        border: none;
-        border-radius: 6px;
-        height: 3rem;
-        display: flex;
-        align-items: center;
-        line-height: 3rem;
-        width: 100%;
-        transition: background-color 0.15s ease, color 0.15s ease;
-    }
-
-.nav-item ::deep a.active {
-    background-color: rgba(255, 255, 255, 0.18);
-    color: white;
-    font-weight: 600;
+.nav-badge {
+    position: absolute;
+    top: 0.22rem;
+    right: calc(50% - 1.38rem);
+    min-inline-size: 1.15rem;
+    block-size: 1.15rem;
+    padding: 0 0.28rem;
+    border-radius: 999px;
+    background-color: var(--siakad-danger);
+    color: #FFFFFF;
+    font-size: 0.65rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
 }
 
-.nav-item ::deep .nav-link:hover {
-    background-color: rgba(255, 255, 255, 0.1);
-    color: white;
-}
-
-.nav-scrollable {
-    display: none;
-}
-
-.navbar-toggler:checked ~ .nav-scrollable {
-    display: block;
-}
+/* ---------- Desktop: sidebar penuh (#112D4E) & mode dilipat (#3F72AF) (>= 641px) ---------- */
 
 @media (min-width: 641px) {
-    .navbar-toggler {
+    .siakad-nav {
+        position: static;
+        background-color: transparent;
+        border-top: none;
+        border-radius: 0;
+        box-shadow: none;
+        padding: 1.2rem 0;
+        flex: 1;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-width: none;
+    }
+
+        .siakad-nav::-webkit-scrollbar {
+            display: none;
+        }
+
+    .siakad-nav-list {
+        flex-direction: column;
+        padding: 0;
+        gap: 0.35rem;
+    }
+
+        .siakad-nav-list > li {
+            flex: none;
+        }
+
+    /* Mode penuh (tidak dilipat): panel navy bersih + pil melengkung ke kanvas */
+    .siakad-nav ::deep .siakad-nav-link {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 0;
+        min-block-size: 2.95rem;
+        padding: 0;
+        border-radius: 0;
+        font-size: 0.94rem;
+        font-weight: 500;
+        color: rgba(249, 247, 247, 0.88);
+        background-color: transparent;
+    }
+
+        .siakad-nav ::deep .siakad-nav-link:active {
+            transform: none;
+        }
+
+        .siakad-nav ::deep .siakad-nav-link:focus-visible {
+            outline: none;
+        }
+
+            .siakad-nav ::deep .siakad-nav-link:focus-visible .nav-pill {
+                outline: 2.5px solid #FFFFFF;
+                outline-offset: -3px;
+            }
+
+            .siakad-nav ::deep .siakad-nav-link[aria-current="page"]:focus-visible .nav-pill {
+                outline-color: var(--siakad-primary);
+            }
+
+    .siakad-nav:not(.dilipat) .nav-ikon-slot {
         display: none;
     }
 
-    .nav-scrollable {
-        /* Never collapse the sidebar for wide screens */
-        display: block;
-
-        /* Allow sidebar to scroll for tall menus */
-        height: calc(100vh - 3.5rem);
-        overflow-y: auto;
+    .nav-pill {
+        position: relative;
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        min-block-size: 2.85rem;
+        margin-left: 0.85rem;
+        padding: 0.52rem 1.15rem 0.52rem 1.2rem;
+        border-radius: 999px 0 0 999px;
+        transition: background-color 160ms ease, color 160ms ease;
     }
+
+    .siakad-nav:not(.dilipat) ::deep .siakad-nav-link[aria-current="page"] {
+        background-color: transparent;
+        color: var(--siakad-navy);
+        font-weight: 700;
+        z-index: 1;
+    }
+
+        .siakad-nav:not(.dilipat) ::deep .siakad-nav-link[aria-current="page"] .nav-pill {
+            background-color: var(--siakad-bg);
+            color: var(--siakad-navy);
+        }
+
+            .siakad-nav:not(.dilipat) ::deep .siakad-nav-link[aria-current="page"] .nav-pill::before,
+            .siakad-nav:not(.dilipat) ::deep .siakad-nav-link[aria-current="page"] .nav-pill::after {
+                content: "";
+                position: absolute;
+                right: 0;
+                width: 18px;
+                height: 18px;
+                pointer-events: none;
+            }
+
+            .siakad-nav:not(.dilipat) ::deep .siakad-nav-link[aria-current="page"] .nav-pill::before {
+                top: -18px;
+                background: radial-gradient(circle 18px at 0 0, transparent 17.4px, var(--siakad-bg) 18px);
+            }
+
+            .siakad-nav:not(.dilipat) ::deep .siakad-nav-link[aria-current="page"] .nav-pill::after {
+                bottom: -18px;
+                background: radial-gradient(circle 18px at 0 18px, transparent 17.4px, var(--siakad-bg) 18px);
+            }
+
+    .nav-badge {
+        position: static;
+        margin-left: auto;
+        font-size: 0.72rem;
+        min-inline-size: 1.35rem;
+        block-size: 1.35rem;
+        flex-shrink: 0;
+    }
+
+    /* Mode dilipat (disembunyikan): rail ikon #3F72AF + indikator vertikal putih kiri */
+    .siakad-nav.dilipat ::deep .siakad-nav-link {
+        justify-content: center;
+        min-block-size: 3.1rem;
+        color: rgba(249, 247, 247, 0.88);
+    }
+
+        .siakad-nav.dilipat ::deep .siakad-nav-link:focus-visible {
+            outline: 2.5px solid #FFFFFF;
+            outline-offset: -4px;
+            border-radius: 0.75rem;
+        }
+
+    .siakad-nav.dilipat .nav-ikon-slot {
+        display: inline-flex;
+        width: 100%;
+        height: 100%;
+        color: rgba(249, 247, 247, 0.88);
+    }
+
+    .siakad-nav.dilipat .nav-ikon {
+        width: 1.3rem;
+        height: 1.3rem;
+    }
+
+    .siakad-nav.dilipat .nav-pill {
+        position: static;
+        flex: none;
+        margin: 0;
+        padding: 0;
+        min-block-size: 0;
+        background: transparent;
+    }
+
+    .siakad-nav.dilipat .nav-label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+    }
+
+    .siakad-nav.dilipat ::deep .siakad-nav-link[aria-current="page"] {
+        background-color: transparent;
+        color: #FFFFFF;
+    }
+
+        .siakad-nav.dilipat ::deep .siakad-nav-link[aria-current="page"]::before {
+            content: "";
+            position: absolute;
+            left: 0;
+            top: 50%;
+            transform: translateY(-50%);
+            inline-size: 4px;
+            block-size: 1.65rem;
+            border-radius: 0 999px 999px 0;
+            background-color: #FFFFFF;
+        }
+
+        .siakad-nav.dilipat ::deep .siakad-nav-link[aria-current="page"] .nav-ikon-slot,
+        .siakad-nav.dilipat ::deep .siakad-nav-link[aria-current="page"] .nav-ikon {
+            color: #FFFFFF;
+        }
+
+    .siakad-nav.dilipat .nav-badge {
+        position: absolute;
+        top: 0.3rem;
+        right: 0.55rem;
+        margin-left: 0;
+        min-inline-size: 1.1rem;
+        block-size: 1.1rem;
+        font-size: 0.64rem;
+    }
+}
+
+@media (min-width: 641px) and (hover: hover) and (pointer: fine) {
+    .siakad-nav:not(.dilipat) ::deep .siakad-nav-link:hover:not([aria-current="page"]) .nav-pill {
+        background-color: rgba(249, 247, 247, 0.12);
+        color: #FFFFFF;
+    }
+
+    .siakad-nav.dilipat ::deep .siakad-nav-link:hover:not([aria-current="page"]) {
+        background-color: rgba(249, 247, 247, 0.14);
+        color: #FFFFFF;
+    }
+
+        .siakad-nav.dilipat ::deep .siakad-nav-link:hover:not([aria-current="page"]) .nav-ikon-slot {
+            color: #FFFFFF;
+        }
 }

@@ -1,47 +1,168 @@
-@if (Visible)
-{
-    <div class="dialog-overlay" @onclick="Batal">
-        <div class="dialog-box" role="alertdialog" aria-modal="true" aria-labelledby="dialogJudul"
-             @onclick:stopPropagation="true">
-            <span class="dialog-ikon dialog-ikon-merah">
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+@inject AppNavigationService AppNav
+
+<dialog @ref="_dialogRef"
+        class="siakad-dialog"
+        aria-labelledby="@_judulId"
+        closedby="@(Sibuk ? "none" : "any")"
+        @onclose="OnDialogClosed"
+        @oncancel:preventDefault="Sibuk">
+    <div class="dialog-box">
+        <span class="dialog-ikon @KelasIkon" aria-hidden="true">
+            @if (Varian == DialogVarian.Bahaya)
+            {
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                     stroke-linecap="round" stroke-linejoin="round">
                     <path d="M4 7h16M10 7V5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v2M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M10 11v6M14 11v6"></path>
                 </svg>
-            </span>
-            <h5 class="dialog-judul" id="dialogJudul">@Judul</h5>
-            <p class="dialog-pesan">@Pesan</p>
-            @if (!string.IsNullOrWhiteSpace(Detail))
-            {
-                <p class="dialog-detail">@Detail</p>
             }
-            <div class="dialog-aksi">
-                <button type="button" class="btn btn-outline-secondary" @onclick="Batal" disabled="@Sibuk">
-                    Batal
-                </button>
-                <button type="button" class="btn btn-danger" @onclick="Konfirmasi" disabled="@Sibuk">
-                    @if (Sibuk)
-                    {
-                        <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
-                    }
-                    @TeksKonfirmasi
-                </button>
-            </div>
+            else if (Varian == DialogVarian.Peringatan)
+            {
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                     stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                    <path d="M12 9v4M12 17h.01"></path>
+                </svg>
+            }
+            else
+            {
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                     stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="9"></circle>
+                    <path d="m8.5 12.5 2.5 2.5 4.5-5"></path>
+                </svg>
+            }
+        </span>
+
+        <h2 class="dialog-judul" id="@_judulId">@Judul</h2>
+        <p class="dialog-pesan">@Pesan</p>
+
+        @if (!string.IsNullOrWhiteSpace(Detail))
+        {
+            <p class="dialog-detail">@Detail</p>
+        }
+
+        <div class="dialog-aksi">
+            <button type="button" class="btn btn-outline-secondary"
+                    autofocus="@(Varian != DialogVarian.Utama)"
+                    @onclick="BatalAsync"
+                    disabled="@Sibuk">
+                @TeksBatal
+            </button>
+            <button type="button" class="btn @KelasTombol"
+                    autofocus="@(Varian == DialogVarian.Utama)"
+                    @onclick="KonfirmasiAsync"
+                    disabled="@Sibuk">
+                @if (Sibuk)
+                {
+                    <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                }
+                @TeksKonfirmasi
+            </button>
         </div>
     </div>
-}
+</dialog>
 
 @code {
+    private readonly string _judulId = $"dialog-judul-{Guid.NewGuid():N}";
+    private ElementReference _dialogRef;
+    private bool _terbukaDiDom;
+    private Guid? _modalId;
+
     [Parameter] public bool Visible { get; set; }
     [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
     [Parameter] public string Judul { get; set; } = "Konfirmasi Hapus";
     [Parameter] public string Pesan { get; set; } = "Yakin ingin menghapus data ini?";
     [Parameter] public string? Detail { get; set; }
+    [Parameter] public string TeksBatal { get; set; } = "Batal";
     [Parameter] public string TeksKonfirmasi { get; set; } = "Hapus";
+    [Parameter] public DialogVarian Varian { get; set; } = DialogVarian.Bahaya;
     [Parameter] public bool Sibuk { get; set; }
     [Parameter] public EventCallback OnKonfirmasi { get; set; }
 
-    private Task Batal() => VisibleChanged.InvokeAsync(false);
+    private string KelasIkon => Varian switch
+    {
+        DialogVarian.Peringatan => "dialog-ikon-peringatan",
+        DialogVarian.Utama => "dialog-ikon-utama",
+        _ => "dialog-ikon-bahaya"
+    };
 
-    private Task Konfirmasi() => OnKonfirmasi.InvokeAsync();
+    private string KelasTombol => Varian switch
+    {
+        DialogVarian.Peringatan => "btn-warning-solid",
+        DialogVarian.Utama => "btn-primary",
+        _ => "btn-danger"
+    };
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Visible && !_terbukaDiDom)
+        {
+            _terbukaDiDom = true;
+            _modalId = AppNav.DaftarModal(() =>
+            {
+                if (Sibuk) return false;
+                _ = InvokeAsync(BatalAsync);
+                return true;
+            });
+            await PanggilJsAsync("siakad.showModal");
+        }
+        else if (!Visible && _terbukaDiDom)
+        {
+            _terbukaDiDom = false;
+            LepasModal();
+            await PanggilJsAsync("siakad.closeModal");
+        }
+    }
+
+    private async Task OnDialogClosed()
+    {
+        if (!_terbukaDiDom)
+            return;
+
+        _terbukaDiDom = false;
+        LepasModal();
+        if (Visible)
+            await VisibleChanged.InvokeAsync(false);
+    }
+
+    private async Task BatalAsync()
+    {
+        if (Sibuk) return;
+        await VisibleChanged.InvokeAsync(false);
+    }
+
+    private Task KonfirmasiAsync() => Sibuk ? Task.CompletedTask : OnKonfirmasi.InvokeAsync();
+
+    private void LepasModal()
+    {
+        if (_modalId.HasValue)
+        {
+            AppNav.HapusModal(_modalId.Value);
+            _modalId = null;
+        }
+    }
+
+    private async Task PanggilJsAsync(string fn)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync(fn, _dialogRef);
+        }
+        catch (Exception ex) when (ex is JSException or ObjectDisposedException or TaskCanceledException)
+        {
+            // Abaikan saat komponen dilepas.
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        LepasModal();
+        if (_terbukaDiDom)
+        {
+            _terbukaDiDom = false;
+            await PanggilJsAsync("siakad.closeModal");
+        }
+    }
 }

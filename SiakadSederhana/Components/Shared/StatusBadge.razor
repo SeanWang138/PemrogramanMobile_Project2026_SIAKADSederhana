@@ -1,0 +1,50 @@
+<span class="status-badge @Kelas">
+    @if (TampilDot)
+    {
+        <span class="status-dot" aria-hidden="true"></span>
+    }
+    @Label
+</span>
+
+@code {
+    [Parameter, EditorRequired] public string Status { get; set; } = string.Empty;
+    /// <summary>Gunakan "metode" untuk TatapMuka/Online (metode) dan "jaringan" untuk Online/Offline.</summary>
+    [Parameter] public string? Kategori { get; set; }
+
+    private string Normal => Status.Trim();
+
+    private bool TampilDot =>
+        string.Equals(Kategori, "jaringan", StringComparison.OrdinalIgnoreCase) ||
+        Normal is "Pending" or "Diajukan" or "Disetujui" or "Tersedia";
+
+    private string Label => Normal switch
+    {
+        "TatapMuka" => "Tatap Muka",
+        "Online" when string.Equals(Kategori, "metode", StringComparison.OrdinalIgnoreCase) => "Online",
+        "Online" => "Online",
+        "Offline" => "Offline",
+        "Synced" => "Tersinkron",
+        "Failed" => "Gagal",
+        _ => string.IsNullOrWhiteSpace(Normal) ? "-" : Normal
+    };
+
+    private string Kelas
+    {
+        get
+        {
+            if (string.Equals(Kategori, "metode", StringComparison.OrdinalIgnoreCase))
+                return "status-info";
+
+            return Normal switch
+            {
+                "Tersedia" or "Disetujui" or "Synced" or "Online" => "status-sukses",
+                "Diajukan" or "Pending" => "status-peringatan",
+                "Ditolak" or "Failed" or "Offline" => "status-bahaya",
+                "Dipesan" or "TatapMuka" => "status-info",
+                "Selesai" => "status-selesai",
+                "Dibatalkan" => "status-netral",
+                _ => "status-netral"
+            };
+        }
+    }
+}
