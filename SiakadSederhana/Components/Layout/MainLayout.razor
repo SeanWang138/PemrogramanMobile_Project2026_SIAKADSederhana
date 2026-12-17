@@ -16,7 +16,7 @@
                 {
                     <a class="sidebar-brand-link" href="@Session.GetRuteBeranda()">
                         <span class="sidebar-brand-ikon" aria-hidden="true">
-                            <BrandLogo Variant="on-dark" />
+                            <BrandLogo Variant="color" />
                         </span>
                         <span class="sidebar-brand-text">
                             <strong>SiAkademik</strong>
@@ -83,7 +83,7 @@
                 <div class="topbar-left">
                     <a class="topbar-mobile-brand" href="@Session.GetRuteBeranda()">
                         <span class="brand-mark topbar-brand-mark" aria-hidden="true">
-                            <BrandLogo Variant="on-dark" />
+                            <BrandLogo Variant="color" />
                         </span>
                         <span>SiAkademik</span>
                     </a>
@@ -180,7 +180,9 @@
                 }
                 else
                 {
-                    @Body
+                    <div class="page-transition @kelasTransisi" @key="ruteKunci">
+                        @Body
+                    </div>
                 }
             </article>
         </main>
@@ -195,6 +197,9 @@
     private bool sidebarDilipat;
     private bool _disposed;
     private string ruteRelatif = string.Empty;
+    private string ruteKunci = string.Empty;
+    private string kelasTransisi = "page-slide-next";
+    private int urutanRuteTerakhir;
 
     private string? PeranWajib => UserSessionService.GetPeranWajibUntukRute(ruteRelatif);
     private bool PerluRedirectPilih => PeranWajib is not null && !Session.SudahMemilihPeran;
@@ -216,6 +221,8 @@
     protected override void OnInitialized()
     {
         ruteRelatif = Navigasi.ToBaseRelativePath(Navigasi.Uri);
+        ruteKunci = NormalisasiRute(ruteRelatif);
+        urutanRuteTerakhir = GetUrutanRute(ruteKunci);
         AppNav.SetPengambilBeranda(Session.GetRuteBeranda);
         AppNav.CatatRute(ruteRelatif);
 
@@ -229,6 +236,8 @@
     {
         if (Session.ActiveUserType == PeranPengguna.Mahasiswa && Session.ActiveMahasiswaId > 0)
             await SyncService.RefreshBadgeAsync(Session.ActiveMahasiswaId);
+
+        _ = NetworkStatus.CekKoneksiAsync();
     }
 
     protected override void OnAfterRender(bool firstRender)
@@ -243,9 +252,42 @@
     {
         if (_disposed) return;
         ruteRelatif = Navigasi.ToBaseRelativePath(e.Location);
+        var kunciBaru = NormalisasiRute(ruteRelatif);
+        if (!string.Equals(kunciBaru, ruteKunci, StringComparison.OrdinalIgnoreCase))
+        {
+            var urutanBaru = GetUrutanRute(kunciBaru);
+            kelasTransisi = urutanBaru < urutanRuteTerakhir ? "page-slide-prev" : "page-slide-next";
+            urutanRuteTerakhir = urutanBaru;
+            ruteKunci = kunciBaru;
+        }
         AppNav.CatatRute(ruteRelatif);
         _ = InvokeAsync(StateHasChanged);
     }
+
+    private static string NormalisasiRute(string rute) =>
+        (rute ?? string.Empty).Split('?', '#')[0].Trim('/').ToLowerInvariant();
+
+    private static int GetUrutanRute(string rute) => rute switch
+    {
+        "" or "mahasiswa/dashboard" or "dosen/dashboard" => 10,
+        "mahasiswa/jadwal" => 20,
+        var r when r.StartsWith("mahasiswa/ajukan", StringComparison.Ordinal) => 25,
+        "mahasiswa/konsultasi" => 30,
+        var r when r.StartsWith("mahasiswa/konsultasi/", StringComparison.Ordinal) && r.EndsWith("/check-in", StringComparison.Ordinal) => 38,
+        var r when r.StartsWith("mahasiswa/konsultasi/", StringComparison.Ordinal) => 35,
+        "mahasiswa/draft" => 40,
+        "mahasiswa/sinkronisasi" => 50,
+        "dosen/jadwal" => 20,
+        var r when r.StartsWith("dosen/jadwal/", StringComparison.Ordinal) => 25,
+        "dosen/permohonan" => 30,
+        var r when r.StartsWith("dosen/permohonan/", StringComparison.Ordinal) && r.EndsWith("/hasil", StringComparison.Ordinal) => 38,
+        var r when r.StartsWith("dosen/permohonan/", StringComparison.Ordinal) => 35,
+        "dosen" => 20,
+        var r when r.StartsWith("dosen/", StringComparison.Ordinal) => 25,
+        "mahasiswa" => 30,
+        var r when r.StartsWith("mahasiswa/", StringComparison.Ordinal) => 35,
+        _ => 10
+    };
 
     private void OnNavigasiDiminta(string tujuan)
     {

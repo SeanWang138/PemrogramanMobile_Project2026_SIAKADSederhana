@@ -52,7 +52,10 @@
                 <label for="catatanDosen" class="form-label fw-semibold">Catatan Hasil Konsultasi</label>
                 <span id="hintCatatan" class="form-hint">Catat rekomendasi SKS, tindak lanjut, atau arahan bagi mahasiswa (maks. 2.000 karakter).</span>
                 <InputTextArea id="catatanDosen" class="form-control" rows="5" maxlength="2000"
-                               aria-describedby="hintCatatan" @bind-Value="form.CatatanDosen" disabled="@sedangSimpan" />
+                               aria-describedby="hintCatatan"
+                               @bind-Value="form.CatatanDosen"
+                               @oninput="e => form.CatatanDosen = e.Value?.ToString()"
+                               disabled="@sedangSimpan" />
                 <div class="char-counter">@((form.CatatanDosen?.Length ?? 0))/2000</div>
                 <ValidationMessage For="@(() => form.CatatanDosen)" />
             </div>

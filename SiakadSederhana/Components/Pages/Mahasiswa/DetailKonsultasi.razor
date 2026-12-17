@@ -92,13 +92,19 @@ else
                 <DataAnnotationsValidator />
                 <div class="mb-3">
                     <label for="editTopik" class="form-label fw-semibold">Topik Konsultasi <span class="wajib">*</span></label>
-                    <InputText id="editTopik" class="form-control" maxlength="150" @bind-Value="formUbah.Topik" disabled="@sedangProses" />
+                    <InputText id="editTopik" class="form-control" maxlength="150"
+                               @bind-Value="formUbah.Topik"
+                               @oninput="e => formUbah.Topik = e.Value?.ToString() ?? string.Empty"
+                               disabled="@sedangProses" />
                     <div class="char-counter">@formUbah.Topik.Length/150</div>
                     <ValidationMessage For="@(() => formUbah.Topik)" />
                 </div>
                 <div class="mb-3">
                     <label for="editDeskripsi" class="form-label fw-semibold">Deskripsi Permasalahan <span class="wajib">*</span></label>
-                    <InputTextArea id="editDeskripsi" class="form-control" rows="4" maxlength="1000" @bind-Value="formUbah.Deskripsi" disabled="@sedangProses" />
+                    <InputTextArea id="editDeskripsi" class="form-control" rows="4" maxlength="1000"
+                                   @bind-Value="formUbah.Deskripsi"
+                                   @oninput="e => formUbah.Deskripsi = e.Value?.ToString() ?? string.Empty"
+                                   disabled="@sedangProses" />
                     <div class="char-counter">@formUbah.Deskripsi.Length/1000</div>
                     <ValidationMessage For="@(() => formUbah.Deskripsi)" />
                 </div>
@@ -178,7 +184,8 @@ else
     }
     else if (data.StatusKonsultasi == "Disetujui")
     {
-        var adaAksi = adaCheckInPending || data.BisaCheckIn || !data.WaktuCheckIn.HasValue;
+        var bisaBatal = data.BisaDibatalkan && !adaCheckInPending;
+        var adaAksi = adaCheckInPending || data.BisaCheckIn || bisaBatal;
         @if (adaAksi)
         {
             <div class="siakad-card d-flex flex-wrap gap-2">
@@ -194,7 +201,7 @@ else
                         Ambil Lokasi &amp; Check-in
                     </a>
                 }
-                @if (!data.WaktuCheckIn.HasValue && !adaCheckInPending)
+                @if (bisaBatal)
                 {
                     <button type="button" class="btn btn-outline-danger"
                             disabled="@(sedangProses || !NetworkStatus.IsOnline)"
@@ -204,10 +211,16 @@ else
                 }
             </div>
         }
-        else
+        else if (data.WaktuCheckIn.HasValue)
         {
             <div class="callout-box callout-info">
                 Check-in sudah tercatat. Menunggu dosen wali mengisi catatan dan menyelesaikan sesi konsultasi.
+            </div>
+        }
+        else
+        {
+            <div class="callout-box callout-info">
+                Sesi konsultasi telah memasuki jadwal sehingga tidak dapat dibatalkan. Menunggu dosen wali menyelesaikan sesi.
             </div>
         }
     }

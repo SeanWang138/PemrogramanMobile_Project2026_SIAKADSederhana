@@ -48,6 +48,13 @@ namespace SiakadSederhana.Models
             StatusKonsultasi == "Disetujui" &&
             Metode == "TatapMuka" &&
             !WaktuCheckIn.HasValue;
+
+        public bool SudahMulaiBerlangsung =>
+            DateTime.Now >= Tanggal.ToDateTime(JamMulai);
+
+        public bool BisaDibatalkan =>
+            StatusKonsultasi == "Diajukan" ||
+            (StatusKonsultasi == "Disetujui" && !WaktuCheckIn.HasValue && !SudahMulaiBerlangsung);
     }
 
     public class JadwalFormModel

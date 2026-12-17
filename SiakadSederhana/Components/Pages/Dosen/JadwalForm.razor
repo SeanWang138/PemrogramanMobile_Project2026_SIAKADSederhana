@@ -42,7 +42,7 @@
             <div class="mb-3">
                 <label for="tanggal" class="form-label fw-semibold">Tanggal <span class="wajib">*</span></label>
                 <span id="hintTanggal" class="form-hint">Pilih tanggal hari ini atau mendatang (tidak boleh tanggal lampau).</span>
-                <InputDate id="tanggal" class="form-control" aria-describedby="hintTanggal" @bind-Value="form.Tanggal" disabled="@sedangSimpan" />
+                <InputDate id="tanggal" class="form-control" min="@TanggalMinimumIso" aria-describedby="hintTanggal" @bind-Value="form.Tanggal" disabled="@sedangSimpan" />
                 <ValidationMessage For="@(() => form.Tanggal)" />
             </div>
 
@@ -86,7 +86,10 @@
 
             <div class="mb-3">
                 <label for="keterangan" class="form-label fw-semibold">Keterangan (opsional)</label>
-                <InputTextArea id="keterangan" class="form-control" rows="3" maxlength="300" @bind-Value="form.Keterangan" disabled="@sedangSimpan" />
+                <InputTextArea id="keterangan" class="form-control" rows="3" maxlength="300"
+                               @bind-Value="form.Keterangan"
+                               @oninput="e => form.Keterangan = e.Value?.ToString()"
+                               disabled="@sedangSimpan" />
                 <div class="char-counter">@((form.Keterangan?.Length ?? 0))/300</div>
                 <ValidationMessage For="@(() => form.Keterangan)" />
             </div>
@@ -126,6 +129,7 @@
     private string? pesanErrorSimpan;
 
     private bool ModeEdit => Id.HasValue && Id.Value > 0;
+    private static string TanggalMinimumIso => DateOnly.FromDateTime(DateTime.Today).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
     private int? _idTerakhir;
     private bool _sudahInit;
 

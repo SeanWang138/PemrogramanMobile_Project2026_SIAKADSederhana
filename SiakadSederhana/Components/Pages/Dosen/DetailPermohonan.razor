@@ -151,7 +151,10 @@ else
                         <label for="alasanTolak" class="form-label fw-semibold">Alasan Penolakan <span class="wajib">*</span></label>
                         <span id="hintAlasan" class="form-hint">Alasan wajib diisi agar mahasiswa memahami dan dapat memilih jadwal lain.</span>
                         <InputTextArea id="alasanTolak" class="form-control" rows="3" maxlength="500"
-                                       aria-describedby="hintAlasan" @bind-Value="formTolak.AlasanPenolakan" disabled="@sedangProses" />
+                                       aria-describedby="hintAlasan"
+                                       @bind-Value="formTolak.AlasanPenolakan"
+                                       @oninput="e => formTolak.AlasanPenolakan = e.Value?.ToString() ?? string.Empty"
+                                       disabled="@sedangProses" />
                         <div class="char-counter">@formTolak.AlasanPenolakan.Length/500</div>
                         <ValidationMessage For="@(() => formTolak.AlasanPenolakan)" />
                     </div>
@@ -177,7 +180,7 @@ else
             <a href="dosen/permohonan/@data.KonsultasiId/hasil" class="btn btn-primary">
                 Isi Catatan &amp; Selesaikan
             </a>
-            @if (!data.WaktuCheckIn.HasValue)
+            @if (data.BisaDibatalkan)
             {
                 <button type="button" class="btn btn-outline-danger"
                         disabled="@(sedangProses || !NetworkStatus.IsOnline)"

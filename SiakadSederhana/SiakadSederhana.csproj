@@ -38,6 +38,9 @@
         <ApplicationDisplayVersion>2.0</ApplicationDisplayVersion>
         <ApplicationVersion>2</ApplicationVersion>
 
+        <!-- Tanam assembly ke dalam APK agar Clear Storage di Android (uji T25 & demo) tidak menghapus DLL Fast Deployment -->
+        <EmbedAssembliesIntoApk Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">true</EmbedAssembliesIntoApk>
+
         <!-- Port default REST API (sinkron dengan launchSettings.json, UsbForwarding.cs, ApiBaseUrlProvider.cs) -->
         <SiakadApiPort>5103</SiakadApiPort>
 
@@ -53,10 +56,10 @@
 
     <ItemGroup>
         <!-- App Icon -->
-        <MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#112D4E" />
+        <MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#F9F7F7" />
 
         <!-- Splash Screen -->
-        <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#112D4E" BaseSize="144,144" />
+        <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#F9F7F7" BaseSize="144,144" />
 
         <!-- Images -->
         <MauiImage Include="Resources\Images\*" />
@@ -70,28 +73,25 @@
     </ItemGroup>
 
     <ItemGroup>
+        <PackageReference Include="Microsoft.Extensions.Validation" Version="10.0.16" />
         <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
         <PackageReference Include="Microsoft.AspNetCore.Components.WebView.Maui" Version="$(MauiVersion)" />
         <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.0" />
         <PackageReference Include="sqlite-net-pcl" Version="1.9.172" />
         <PackageReference Include="SQLitePCLRaw.bundle_green" Version="2.1.11" />
+        <PackageReference Include="SQLitePCLRaw.lib.e_sqlite3" Version="2.1.14" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) != 'android'" />
+        <PackageReference Include="SQLitePCLRaw.lib.e_sqlite3.android" Version="2.1.14" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'" />
     </ItemGroup>
 
     <!-- Auto "adb reverse" saat build/deploy Android: HP dapat mengakses
          http://localhost:5103 tanpa perintah terminal. Best-effort: bila adb/HP
          tidak tersedia, pesan senyap dan build tetap lulus. -->
-    <Target Name="SiakadUsbReverseOtomatis"
-            AfterTargets="Build"
-            Condition="'$(TargetFramework)' == 'net10.0-android'">
+    <Target Name="SiakadUsbReverseOtomatis" AfterTargets="Build" Condition="'$(TargetFramework)' == 'net10.0-android'">
         <PropertyGroup>
             <_SiakadAdb>$(AndroidSdkDirectory)platform-tools\adb.exe</_SiakadAdb>
             <_SiakadAdb Condition="!Exists('$(_SiakadAdb)')">C:\Program Files (x86)\Android\android-sdk\platform-tools\adb.exe</_SiakadAdb>
         </PropertyGroup>
-        <Exec Command="&quot;$(_SiakadAdb)&quot; reverse tcp:$(SiakadApiPort) tcp:$(SiakadApiPort)"
-              Condition="Exists('$(_SiakadAdb)')"
-              IgnoreExitCode="true"
-              StandardOutputImportance="low"
-              StandardErrorImportance="low" />
+        <Exec Command="&quot;$(_SiakadAdb)&quot; reverse tcp:$(SiakadApiPort) tcp:$(SiakadApiPort)" Condition="Exists('$(_SiakadAdb)')" IgnoreExitCode="true" StandardOutputImportance="low" StandardErrorImportance="low" />
     </Target>
 
 </Project>

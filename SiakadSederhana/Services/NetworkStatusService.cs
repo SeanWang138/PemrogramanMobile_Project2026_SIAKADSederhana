@@ -60,7 +60,7 @@ namespace SiakadSederhana.Services
 
             try
             {
-                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(4));
                 using var request = new HttpRequestMessage(HttpMethod.Get, targetUri);
                 using var response = await _http.SendAsync(request, cts.Token);
 
@@ -92,9 +92,9 @@ namespace SiakadSederhana.Services
                 if (cekAktif) LaporkanHasilJaringan(false);
                 return ApiResult<string>.SuksesData(info, info);
             }
-            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+            catch (Exception ex) when (ApiService.AdalahErrorJaringan(ex, CancellationToken.None))
             {
-                var alasan = ex is TaskCanceledException ? "timeout" : ex.Message;
+                var alasan = ApiService.RingkasAlasanJaringan(ex);
                 var pesan = $"Tidak dapat terhubung ke {targetBase.ToString().TrimEnd('/')} ({alasan}).";
                 if (cekAktif) LaporkanHasilJaringan(true, pesan);
                 return ApiResult<string>.Gagal(pesan, isNetworkError: true);

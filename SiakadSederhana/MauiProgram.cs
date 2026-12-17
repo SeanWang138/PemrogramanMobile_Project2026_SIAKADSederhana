@@ -26,7 +26,7 @@ namespace SiakadSederhana
             // dari IApiBaseUrlProvider agar override URL di Preferences langsung berlaku.
             builder.Services.AddSingleton(_ => new HttpClient
             {
-                Timeout = TimeSpan.FromSeconds(15)
+                Timeout = TimeSpan.FromSeconds(10)
             });
 
             builder.Services.AddSingleton<IApiBaseUrlProvider, ApiBaseUrlProvider>();

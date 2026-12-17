@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using System.Net.Sockets;
 using System.Text.Json;
 using SiakadSederhana.Models;
 
@@ -10,6 +11,11 @@ namespace SiakadSederhana.Services
         NetworkStatusService networkStatus,
         UserSessionService session)
     {
+        private static readonly TimeSpan TimeoutGetOnline = TimeSpan.FromSeconds(8);
+        private static readonly TimeSpan TimeoutGetOfflineProbe = TimeSpan.FromSeconds(3);
+        private static readonly TimeSpan TimeoutMutasiOnline = TimeSpan.FromSeconds(10);
+        private static readonly TimeSpan TimeoutMutasiOfflineProbe = TimeSpan.FromSeconds(5);
+
         protected readonly HttpClient Http = http;
         protected readonly IApiBaseUrlProvider BaseUrlProvider = baseUrlProvider;
         protected readonly NetworkStatusService NetworkStatus = networkStatus;
@@ -17,16 +23,17 @@ namespace SiakadSederhana.Services
 
         protected async Task<ApiResult<T>> DapatkanAsync<T>(string url, CancellationToken ct = default)
         {
+            using var timeoutCts = BuatTimeoutCts(isMutasi: false, ct);
             try
             {
                 using var request = BuatRequest(HttpMethod.Get, url);
-                using var response = await Http.SendAsync(request, ct);
+                using var response = await Http.SendAsync(request, timeoutCts.Token);
                 NetworkStatus.LaporkanHasilJaringan(false);
 
                 if (!response.IsSuccessStatusCode)
-                    return await HasilGagalAsync<T>(response, ct);
+                    return await HasilGagalAsync<T>(response, timeoutCts.Token);
 
-                var data = await response.Content.ReadFromJsonAsync<T>(cancellationToken: ct);
+                var data = await response.Content.ReadFromJsonAsync<T>(cancellationToken: timeoutCts.Token);
                 if (data is null)
                     return ApiResult<T>.Gagal("API tidak mengembalikan data.");
 
@@ -47,14 +54,15 @@ namespace SiakadSederhana.Services
         protected async Task<ApiResult> KirimAsync(
             HttpMethod method, string url, object? body = null, CancellationToken ct = default)
         {
+            using var timeoutCts = BuatTimeoutCts(isMutasi: true, ct);
             try
             {
                 using var request = BuatRequest(method, url, body);
-                using var response = await Http.SendAsync(request, ct);
+                using var response = await Http.SendAsync(request, timeoutCts.Token);
                 NetworkStatus.LaporkanHasilJaringan(false);
 
                 if (!response.IsSuccessStatusCode)
-                    return await HasilGagalAsync(response, ct);
+                    return await HasilGagalAsync(response, timeoutCts.Token);
 
                 return ApiResult.Sukses();
             }
@@ -69,16 +77,17 @@ namespace SiakadSederhana.Services
         protected async Task<ApiResult<T>> KirimDanBacaAsync<T>(
             HttpMethod method, string url, object? body = null, CancellationToken ct = default)
         {
+            using var timeoutCts = BuatTimeoutCts(isMutasi: true, ct);
             try
             {
                 using var request = BuatRequest(method, url, body);
-                using var response = await Http.SendAsync(request, ct);
+                using var response = await Http.SendAsync(request, timeoutCts.Token);
                 NetworkStatus.LaporkanHasilJaringan(false);
 
                 if (!response.IsSuccessStatusCode)
-                    return await HasilGagalAsync<T>(response, ct);
+                    return await HasilGagalAsync<T>(response, timeoutCts.Token);
 
-                var data = await response.Content.ReadFromJsonAsync<T>(cancellationToken: ct);
+                var data = await response.Content.ReadFromJsonAsync<T>(cancellationToken: timeoutCts.Token);
                 if (data is null)
                     return ApiResult<T>.Gagal("API tidak mengembalikan data balasan.");
 
@@ -94,6 +103,16 @@ namespace SiakadSederhana.Services
             {
                 return ApiResult<T>.Gagal("Respons API tidak dapat dibaca.");
             }
+        }
+
+        private CancellationTokenSource BuatTimeoutCts(bool isMutasi, CancellationToken callerCt)
+        {
+            var cts = CancellationTokenSource.CreateLinkedTokenSource(callerCt);
+            var durasi = isMutasi
+                ? (NetworkStatus.IsOnline ? TimeoutMutasiOnline : TimeoutMutasiOfflineProbe)
+                : (NetworkStatus.IsOnline ? TimeoutGetOnline : TimeoutGetOfflineProbe);
+            cts.CancelAfter(durasi);
+            return cts;
         }
 
         protected HttpRequestMessage BuatRequest(HttpMethod method, string relativeUrl, object? body = null)
@@ -112,8 +131,55 @@ namespace SiakadSederhana.Services
             return request;
         }
 
-        private static bool AdalahErrorJaringan(Exception ex, CancellationToken ct) =>
-            ex is HttpRequestException || (ex is TaskCanceledException && !ct.IsCancellationRequested);
+        // Menangkap seluruh exception transport lintas platform — termasuk Java.IO.IOException
+        // / EOFException dari AndroidMessageHandler saat koneksi adb reverse terputus.
+        internal static bool AdalahErrorJaringan(Exception ex, CancellationToken callerCt)
+        {
+            var antrean = new Queue<Exception>();
+            antrean.Enqueue(ex);
+
+            while (antrean.Count > 0)
+            {
+                var cur = antrean.Dequeue();
+
+                if (cur is HttpRequestException or IOException or SocketException)
+                    return true;
+
+                if (cur is OperationCanceledException && !callerCt.IsCancellationRequested)
+                    return true;
+
+#if ANDROID
+                if (cur is Java.IO.IOException)
+                    return true;
+#endif
+
+                if (cur is AggregateException agg)
+                {
+                    foreach (var inner in agg.InnerExceptions)
+                        antrean.Enqueue(inner);
+                }
+                else if (cur.InnerException is not null)
+                {
+                    antrean.Enqueue(cur.InnerException);
+                }
+            }
+
+            return false;
+        }
+
+        private static bool AdalahTimeout(Exception ex)
+        {
+            for (var cur = ex; cur is not null; cur = cur.InnerException)
+            {
+                if (cur is OperationCanceledException)
+                    return true;
+#if ANDROID
+                if (cur is Java.Net.SocketTimeoutException)
+                    return true;
+#endif
+            }
+            return false;
+        }
 
         private static async Task<ApiResult<T>> HasilGagalAsync<T>(HttpResponseMessage response, CancellationToken ct) =>
             ApiResult<T>.Gagal(await BacaPesanErrorAsync(response, ct), (int)response.StatusCode);
@@ -123,15 +189,42 @@ namespace SiakadSederhana.Services
 
         private string PesanKoneksi(Exception ex)
         {
-            var alasan = ex is TaskCanceledException
-                ? "melebihi batas waktu (timeout)"
-                : ex.Message;
-
-            if (ex.InnerException is not null)
-                alasan += $" - {ex.InnerException.Message}";
-
+            var alasan = RingkasAlasanJaringan(ex);
             var alamat = BaseUrlProvider.GetBaseUri().ToString().TrimEnd('/');
             return $"Tidak dapat terhubung ke API di {alamat} ({alasan}). Pastikan layanan API sedang berjalan.";
+        }
+
+        internal static string RingkasAlasanJaringan(Exception ex)
+        {
+            if (AdalahTimeout(ex))
+                return "melebihi batas waktu (timeout)";
+
+            var mentah = $"{ex.Message} {ex.InnerException?.Message}";
+            if (mentah.Contains("unexpected end of stream", StringComparison.OrdinalIgnoreCase) ||
+                mentah.Contains("ECONNREFUSED", StringComparison.OrdinalIgnoreCase) ||
+                mentah.Contains("Connection refused", StringComparison.OrdinalIgnoreCase) ||
+                mentah.Contains("Failed to connect", StringComparison.OrdinalIgnoreCase))
+            {
+                return "server belum aktif atau koneksi terputus";
+            }
+
+            if (mentah.Contains("Unable to resolve host", StringComparison.OrdinalIgnoreCase) ||
+                mentah.Contains("No such host", StringComparison.OrdinalIgnoreCase))
+            {
+                return "alamat server tidak ditemukan";
+            }
+
+            if (string.IsNullOrWhiteSpace(ex.Message))
+                return "gangguan jaringan";
+
+            if (ex.InnerException is not null &&
+                !string.IsNullOrWhiteSpace(ex.InnerException.Message) &&
+                !string.Equals(ex.Message.Trim(), ex.InnerException.Message.Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                return $"{ex.Message} - {ex.InnerException.Message}";
+            }
+
+            return ex.Message;
         }
 
         private static async Task<string> BacaPesanErrorAsync(HttpResponseMessage response, CancellationToken ct)

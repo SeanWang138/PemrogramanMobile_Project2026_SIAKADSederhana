@@ -96,7 +96,10 @@
             <div class="mb-3">
                 <label for="topik" class="form-label fw-semibold">Topik Konsultasi <span class="wajib">*</span></label>
                 <span id="hintTopik" class="form-hint">Ringkas dan jelas, misalnya "Rencana pengambilan mata kuliah semester depan".</span>
-                <InputText id="topik" class="form-control" aria-describedby="hintTopik" maxlength="150" @bind-Value="form.Topik" disabled="@sedangKirim" />
+                <InputText id="topik" class="form-control" aria-describedby="hintTopik" maxlength="150"
+                           @bind-Value="form.Topik"
+                           @oninput="e => form.Topik = e.Value?.ToString() ?? string.Empty"
+                           disabled="@sedangKirim" />
                 <div class="char-counter">@form.Topik.Length/150</div>
                 <ValidationMessage For="@(() => form.Topik)" />
             </div>
@@ -104,7 +107,10 @@
             <div class="mb-3">
                 <label for="deskripsi" class="form-label fw-semibold">Deskripsi Permasalahan <span class="wajib">*</span></label>
                 <span id="hintDeskripsi" class="form-hint">Jelaskan detail pertanyaan atau hal yang ingin didiskusikan dengan dosen wali.</span>
-                <InputTextArea id="deskripsi" class="form-control" rows="4" aria-describedby="hintDeskripsi" maxlength="1000" @bind-Value="form.Deskripsi" disabled="@sedangKirim" />
+                <InputTextArea id="deskripsi" class="form-control" rows="4" aria-describedby="hintDeskripsi" maxlength="1000"
+                               @bind-Value="form.Deskripsi"
+                               @oninput="e => form.Deskripsi = e.Value?.ToString() ?? string.Empty"
+                               disabled="@sedangKirim" />
                 <div class="char-counter">@form.Deskripsi.Length/1000</div>
                 <ValidationMessage For="@(() => form.Deskripsi)" />
             </div>
